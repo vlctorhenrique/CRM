@@ -12,17 +12,29 @@ interface AuditMetadata {
   userAgent: string | null
 }
 
-function toView(account: WhatsAppAccountRecord, config: AppConfig): WhatsAppAccountView {
+function toView(
+  account: WhatsAppAccountRecord,
+  config: AppConfig,
+  sentToday = 0,
+): WhatsAppAccountView {
   return {
     id: account.id,
+    label: account.label,
+    productLine: account.productLine,
+    agency: account.agency,
     phoneNumberId: account.phoneNumberId,
     wabaId: account.wabaId,
     displayPhoneNumber: account.displayPhoneNumber,
     status: account.status,
+    isActive: account.isActive,
+    dailySendLimit: account.dailySendLimit,
+    sentToday,
     initialMessage: account.initialMessage,
     aiEnabled: account.aiEnabled,
     mode: config.whatsappMode,
-    credentialsConfigured: Boolean(config.whatsappAccessToken),
+    credentialsConfigured: Boolean(account.accessTokenEncrypted || config.whatsappAccessToken),
+    hasAccessToken: Boolean(account.accessTokenEncrypted),
+    accessTokenLast4: account.accessTokenLast4,
     updatedAt: account.updatedAt.toISOString(),
   }
 }
@@ -123,6 +135,7 @@ export async function ensureWhatsAppAccount(
   input: {
     phoneNumberId: string
     displayPhoneNumber: string
+    label?: string
     status?: 'connected' | 'disconnected' | 'error'
     initialMessage: string
   },
@@ -145,6 +158,7 @@ export async function ensureWhatsAppAccount(
       tenantId,
       phoneNumberId: input.phoneNumberId,
       displayPhoneNumber: input.displayPhoneNumber,
+      label: input.label ?? 'Principal',
       status: input.status ?? 'disconnected',
       initialMessage: input.initialMessage,
       aiEnabled: false,

@@ -154,6 +154,12 @@ export interface SeedWhatsAppAccountInput {
   tenantId: string
   phoneNumberId?: string
   displayPhoneNumber?: string
+  label?: string
+  productLine?: string | null
+  agency?: string | null
+  isActive?: boolean
+  dailySendLimit?: number | null
+  accessTokenLast4?: string | null
   initialMessage?: string
 }
 
@@ -169,6 +175,12 @@ export async function seedWhatsAppAccount(
       tenantId: input.tenantId,
       phoneNumberId: input.phoneNumberId ?? 'test-phone-number-id',
       displayPhoneNumber: input.displayPhoneNumber ?? '+55 11 90000-0000',
+      label: input.label ?? 'Principal',
+      productLine: input.productLine ?? null,
+      agency: input.agency ?? null,
+      isActive: input.isActive ?? true,
+      dailySendLimit: input.dailySendLimit ?? null,
+      accessTokenLast4: input.accessTokenLast4 ?? null,
       status: 'connected',
       initialMessage: input.initialMessage ?? 'Olá! Qual procedimento despertou seu interesse?',
       aiEnabled: false,

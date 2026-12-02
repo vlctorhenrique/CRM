@@ -505,12 +505,39 @@ export const sendMessageSchema = z.object({
 
 export type SendMessageInput = z.infer<typeof sendMessageSchema>
 
+const whatsappAccountLabelSchema = z
+  .string()
+  .trim()
+  .min(1, 'Informe um rótulo para o número')
+  .max(80)
+
+export const createWhatsAppAccountSchema = z.object({
+  label: whatsappAccountLabelSchema,
+  productLine: z.string().trim().max(80).nullable().optional(),
+  agency: z.string().trim().max(80).nullable().optional(),
+  phoneNumberId: z.string().trim().min(1, 'Informe o phone number ID').max(64),
+  wabaId: z.string().trim().max(64).nullable().optional(),
+  displayPhoneNumber: z.string().trim().min(1, 'Informe o número exibido').max(32),
+  initialMessage: z.string().trim().max(1024).nullable().optional(),
+  accessToken: z.string().trim().min(8, 'Token inválido').max(2048).optional(),
+  dailySendLimit: z.coerce.number().int().min(1).max(10_000).nullable().optional(),
+  aiEnabled: z.boolean().optional(),
+  status: z.enum(WHATSAPP_CONNECTION_STATUSES).optional(),
+})
+
+export type CreateWhatsAppAccountInput = z.infer<typeof createWhatsAppAccountSchema>
+
 export const updateWhatsAppAccountSchema = z
   .object({
+    label: whatsappAccountLabelSchema.optional(),
+    productLine: z.string().trim().max(80).nullable().optional(),
+    agency: z.string().trim().max(80).nullable().optional(),
     phoneNumberId: z.string().trim().min(1, 'Informe o phone number ID').max(64).optional(),
     wabaId: z.string().trim().max(64).nullable().optional(),
     displayPhoneNumber: z.string().trim().min(1, 'Informe o número exibido').max(32).optional(),
     initialMessage: z.string().trim().max(1024).nullable().optional(),
+    accessToken: z.string().trim().min(8, 'Token inválido').max(2048).optional(),
+    dailySendLimit: z.coerce.number().int().min(1).max(10_000).nullable().optional(),
     aiEnabled: z.boolean().optional(),
     status: z.enum(WHATSAPP_CONNECTION_STATUSES).optional(),
   })
@@ -784,14 +811,22 @@ export interface LeadDetailResponse {
 
 export interface WhatsAppAccountView {
   id: string
+  label: string
+  productLine: string | null
+  agency: string | null
   phoneNumberId: string
   wabaId: string | null
   displayPhoneNumber: string
   status: WhatsAppConnectionStatus
+  isActive: boolean
+  dailySendLimit: number | null
+  sentToday: number
   initialMessage: string | null
   aiEnabled: boolean
   mode: WhatsAppMode
   credentialsConfigured: boolean
+  hasAccessToken: boolean
+  accessTokenLast4: string | null
   updatedAt: string
 }
 
