@@ -115,6 +115,25 @@ export function formatZonedDateKey(date: Date, timeZone = DEFAULT_TIMEZONE): str
   return getZonedDateParts(date, timeZone).dateKey
 }
 
+export function getZonedDayBounds(
+  date: Date,
+  timeZone = DEFAULT_TIMEZONE,
+): { start: Date; end: Date } {
+  const parts = getZonedDateParts(date, timeZone)
+  const start = zonedDateTimeToUtc(parts.year, parts.month, parts.day, 0, 0, timeZone)
+  const nextParts = getZonedDateParts(new Date(start.getTime() + DAY_MS), timeZone)
+  const end = zonedDateTimeToUtc(
+    nextParts.year,
+    nextParts.month,
+    nextParts.day,
+    0,
+    0,
+    timeZone,
+  )
+
+  return { start, end }
+}
+
 function timeZoneOffsetMs(date: Date, timeZone: string): number {
   const parts = getZonedDateParts(date, timeZone)
   const asUtc = Date.UTC(
