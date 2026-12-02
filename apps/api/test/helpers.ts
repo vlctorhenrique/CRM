@@ -50,6 +50,7 @@ export function testConfig(): AppConfig {
     whatsappVerifyToken: 'test-verify-token',
     whatsappAppSecret: 'test-app-secret',
     whatsappAccessToken: null,
+    whatsappCredentialsKey: null,
     whatsappPhoneNumberId: 'test-phone-number-id',
     whatsappWabaId: null,
     whatsappApiVersion: 'v23.0',

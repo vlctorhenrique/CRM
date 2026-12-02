@@ -52,6 +52,7 @@ const envSchema = z
     WHATSAPP_VERIFY_TOKEN: optionalString(8),
     WHATSAPP_APP_SECRET: optionalString(8),
     WHATSAPP_ACCESS_TOKEN: optionalString(8),
+    WHATSAPP_CREDENTIALS_KEY: optionalString(),
     WHATSAPP_PHONE_NUMBER_ID: optionalString(),
     WHATSAPP_WABA_ID: optionalString(),
     WHATSAPP_API_VERSION: z.preprocess(
@@ -74,6 +75,18 @@ const envSchema = z
     ),
   })
   .superRefine((value, ctx) => {
+    if (value.WHATSAPP_CREDENTIALS_KEY) {
+      const key = Buffer.from(value.WHATSAPP_CREDENTIALS_KEY, 'base64')
+
+      if (key.length !== 32) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['WHATSAPP_CREDENTIALS_KEY'],
+          message: 'WHATSAPP_CREDENTIALS_KEY deve ter 32 bytes codificados em base64',
+        })
+      }
+    }
+
     if (value.AI_MODE === 'llm' && !value.AI_API_KEY) {
       ctx.addIssue({
         code: 'custom',
@@ -137,6 +150,7 @@ export interface AppConfig {
   whatsappVerifyToken: string | null
   whatsappAppSecret: string | null
   whatsappAccessToken: string | null
+  whatsappCredentialsKey: string | null
   whatsappPhoneNumberId: string | null
   whatsappWabaId: string | null
   whatsappApiVersion: string
@@ -188,6 +202,7 @@ export function toAppConfig(values: Record<string, string | undefined>): AppConf
     whatsappVerifyToken: env.WHATSAPP_VERIFY_TOKEN ?? null,
     whatsappAppSecret: env.WHATSAPP_APP_SECRET ?? null,
     whatsappAccessToken: env.WHATSAPP_ACCESS_TOKEN ?? null,
+    whatsappCredentialsKey: env.WHATSAPP_CREDENTIALS_KEY ?? null,
     whatsappPhoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID ?? null,
     whatsappWabaId: env.WHATSAPP_WABA_ID ?? null,
     whatsappApiVersion: env.WHATSAPP_API_VERSION,

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { AppConfig } from '../../config/env.js'
 import type { WhatsAppAccountRecord } from '../../db/schema/index.js'
+import { decryptSecret } from '../../lib/secret-box.js'
 
 export interface WhatsAppSendResult {
   providerMessageId: string | null
@@ -22,6 +23,27 @@ function toGraphPhone(phone: string): string {
 
 function truncateError(value: string): string {
   return value.length > 500 ? `${value.slice(0, 500)}...` : value
+}
+
+export function resolveAccessToken(
+  config: AppConfig,
+  account: Pick<WhatsAppAccountRecord, 'accessTokenEncrypted'>,
+): string {
+  if (account.accessTokenEncrypted) {
+    if (!config.whatsappCredentialsKey) {
+      throw new Error(
+        'WHATSAPP_CREDENTIALS_KEY não configurada para decifrar o token do número.',
+      )
+    }
+
+    return decryptSecret(account.accessTokenEncrypted, config.whatsappCredentialsKey)
+  }
+
+  if (config.whatsappAccessToken) {
+    return config.whatsappAccessToken
+  }
+
+  throw new Error('Token de acesso do WhatsApp não configurado para este número.')
 }
 
 export async function sendWhatsAppText(
@@ -48,11 +70,17 @@ export async function sendWhatsAppText(
     }
   }
 
-  if (!config.whatsappAccessToken) {
+  let accessToken: string
+
+  try {
+    accessToken = resolveAccessToken(config, account)
+  } catch (error) {
     return {
       providerMessageId: null,
       status: 'failed',
-      errorMessage: 'Token de acesso do WhatsApp não configurado.',
+      errorMessage: truncateError(
+        error instanceof Error ? error.message : 'Token de acesso do WhatsApp não configurado.',
+      ),
       dryRun: false,
     }
   }
@@ -63,7 +91,7 @@ export async function sendWhatsAppText(
     const response = await fetch(url, {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${config.whatsappAccessToken}`,
+        authorization: `Bearer ${accessToken}`,
         'content-type': 'application/json',
       },
       body: JSON.stringify({
