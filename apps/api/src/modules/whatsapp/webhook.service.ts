@@ -13,6 +13,7 @@ import {
   whatsappAccounts,
 } from '../../db/schema/index.js'
 import { recordAudit } from '../../lib/audit.js'
+import { recordConsentEvent } from '../../lib/consent.js'
 import { AppError } from '../../lib/errors.js'
 import { handleInboundAi } from '../ai/ai.hooks.js'
 import { handleInboundCadenceEffects } from '../cadences/cadence.hooks.js'
@@ -196,28 +197,45 @@ function messagePreview(text: string | null, type: MessageType): string {
   return labels[type] ?? 'Mensagem recebida'
 }
 
-function normalizedText(value: string): string {
+function normalizedOptOutText(value: string): string {
   return value
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 }
 
+const OPT_OUT_WHOLE_MESSAGES = new Set([
+  'parar',
+  'pare',
+  'sair',
+  'stop',
+  'cancelar',
+  'descadastrar',
+])
+
+const OPT_OUT_PHRASES = [
+  /\bnao quero(?: mais)? (?:receber|mensagens|contato)\b/,
+  /\bnao me (?:mande|envie|contate|chame) mais\b/,
+  /\bpar(?:e|ar) de me (?:mandar|enviar|chamar)\b/,
+  /\bremover (?:meu numero )?da lista\b/,
+  /\bsair da lista\b/,
+]
+
 export function isOptOutMessage(value: string): boolean {
-  const text = normalizedText(value)
+  const text = normalizedOptOutText(value)
 
-  const patterns = [
-    /\bparar\b/,
-    /\bdescadastrar\b/,
-    /\bremover da lista\b/,
-    /\bsair da lista\b/,
-    /\bnao quero (mais )?(receber|mensagens|contato)\b/,
-    /\bnao me (mande|envie|contate) mais\b/,
-  ]
+  if (!text) {
+    return false
+  }
 
-  return patterns.some((pattern) => pattern.test(text))
+  if (OPT_OUT_WHOLE_MESSAGES.has(text)) {
+    return true
+  }
+
+  return OPT_OUT_PHRASES.some((pattern) => pattern.test(text))
 }
 
 async function claimEvent(
@@ -288,6 +306,8 @@ async function findOrCreateLead(
     rawPhone: string
     now: Date
     optOut: boolean
+    optOutEvidence: string | null
+    messageId: string
   },
 ) {
   const [existing] = await db
@@ -310,10 +330,38 @@ async function findOrCreateLead(
       updates.firstWhatsappAccountId = input.accountId
     }
 
-    if (input.optOut && !existing.optOutAt) {
+    const isNewOptOut = input.optOut && !existing.optOutAt
+
+    if (isNewOptOut) {
       updates.status = 'opt_out'
       updates.consentStatus = 'revoked'
       updates.optOutAt = input.now
+      updates.consentEvidence = input.optOutEvidence ?? existing.consentEvidence
+    }
+
+    if (isNewOptOut) {
+      const updated = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .update(leads)
+          .set(updates)
+          .where(and(eq(leads.id, existing.id), eq(leads.tenantId, input.tenantId)))
+          .returning()
+
+        await recordConsentEvent(tx, {
+          tenantId: input.tenantId,
+          leadId: existing.id,
+          event: 'revoked_opt_out',
+          source: 'whatsapp',
+          evidence: input.optOutEvidence,
+          messageId: input.messageId,
+          whatsappAccountId: input.accountId,
+          createdAt: input.now,
+        })
+
+        return row
+      })
+
+      return { lead: updated ?? existing, created: false }
     }
 
     const [updated] = await db
@@ -325,26 +373,45 @@ async function findOrCreateLead(
     return { lead: updated ?? existing, created: false }
   }
 
-  const [created] = await db
-    .insert(leads)
-    .values({
-      id: randomUUID(),
-      tenantId: input.tenantId,
-      name: input.name,
-      phoneNormalized: input.phone,
-      phoneRaw: input.rawPhone,
-      firstWhatsappAccountId: input.accountId,
-      source: 'whatsapp',
-      status: input.optOut ? 'opt_out' : 'first_contact',
-      consentStatus: input.optOut ? 'revoked' : 'unknown',
-      consentEvidence: 'Contato iniciado pelo cliente no WhatsApp',
-      optOutAt: input.optOut ? input.now : null,
-      lastContactAt: input.now,
-      createdAt: input.now,
-      updatedAt: input.now,
-    })
-    .onConflictDoNothing({ target: [leads.tenantId, leads.phoneNormalized] })
-    .returning()
+  const created = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(leads)
+      .values({
+        id: randomUUID(),
+        tenantId: input.tenantId,
+        name: input.name,
+        phoneNormalized: input.phone,
+        phoneRaw: input.rawPhone,
+        firstWhatsappAccountId: input.accountId,
+        source: 'whatsapp',
+        status: input.optOut ? 'opt_out' : 'first_contact',
+        consentStatus: input.optOut ? 'revoked' : 'unknown',
+        consentEvidence: input.optOut
+          ? (input.optOutEvidence ?? 'Opt-out recebido via WhatsApp')
+          : 'Contato iniciado pelo cliente no WhatsApp',
+        optOutAt: input.optOut ? input.now : null,
+        lastContactAt: input.now,
+        createdAt: input.now,
+        updatedAt: input.now,
+      })
+      .onConflictDoNothing({ target: [leads.tenantId, leads.phoneNormalized] })
+      .returning()
+
+    if (row && input.optOut) {
+      await recordConsentEvent(tx, {
+        tenantId: input.tenantId,
+        leadId: row.id,
+        event: 'revoked_opt_out',
+        source: 'whatsapp',
+        evidence: input.optOutEvidence,
+        messageId: input.messageId,
+        whatsappAccountId: input.accountId,
+        createdAt: input.now,
+      })
+    }
+
+    return row
+  })
 
   if (created) {
     return { lead: created, created: true }
@@ -479,6 +546,8 @@ async function processInboundMessage(
     rawPhone: message.from,
     now,
     optOut,
+    optOutEvidence: optOut ? text : null,
+    messageId: message.id,
   })
 
   const conversation = await findOrCreateConversation(db, {

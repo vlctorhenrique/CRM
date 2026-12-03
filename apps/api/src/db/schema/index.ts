@@ -278,6 +278,37 @@ export const messages = pgTable(
   ],
 )
 
+export const consentEvents = pgTable(
+  'consent_events',
+  {
+    id: uuid('id').primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    leadId: uuid('lead_id')
+      .notNull()
+      .references(() => leads.id, { onDelete: 'cascade' }),
+    event: text('event').notNull(),
+    source: text('source').notNull(),
+    evidence: text('evidence'),
+    textVersion: text('text_version'),
+    promptId: text('prompt_id'),
+    messageId: text('message_id'),
+    whatsappAccountId: uuid('whatsapp_account_id').references(() => whatsappAccounts.id, {
+      onDelete: 'set null',
+    }),
+    actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('consent_events_tenant_lead_created_idx').on(
+      table.tenantId,
+      table.leadId,
+      table.createdAt,
+    ),
+  ],
+)
+
 export const webhookEvents = pgTable(
   'webhook_events',
   {
@@ -789,6 +820,7 @@ export type LeadRecord = typeof leads.$inferSelect
 export type ConversationRecord = typeof conversations.$inferSelect
 export type MessageRecord = typeof messages.$inferSelect
 export type WhatsAppAccountRecord = typeof whatsappAccounts.$inferSelect
+export type ConsentEventRecord = typeof consentEvents.$inferSelect
 export type WebhookEventRecord = typeof webhookEvents.$inferSelect
 export type AppointmentRecord = typeof appointments.$inferSelect
 export type MessageTemplateRecord = typeof messageTemplates.$inferSelect

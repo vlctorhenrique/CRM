@@ -31,6 +31,7 @@ import {
   whatsappAccounts,
 } from '../../db/schema/index.js'
 import { recordAudit } from '../../lib/audit.js'
+import { describeEligibilityReason, getCadenceEligibility } from '../../lib/consent.js'
 import { AppError, notFound } from '../../lib/errors.js'
 import { assertApprovedTemplates } from '../templates/templates.service.js'
 import { nextAllowedTime } from './business-hours.js'
@@ -458,12 +459,14 @@ async function collectEligibility(
   return rows.map((row) => {
     const reasons: string[] = []
 
-    if (row.consentStatus !== 'granted') {
-      reasons.push('Consentimento não registrado')
-    }
+    const eligibility = getCadenceEligibility(row)
 
-    if (row.optOutAt || row.status === 'opt_out') {
-      reasons.push('Opt-out registrado')
+    if (!eligibility.eligible) {
+      const reason = describeEligibilityReason(eligibility.reason)
+
+      if (reason) {
+        reasons.push(reason)
+      }
     }
 
     if (row.status === 'lost') {
@@ -685,11 +688,23 @@ export async function enrollLead(
     throw notFound('Lead não encontrado.')
   }
 
-  if (lead.consentStatus !== 'granted') {
-    throw new AppError(409, 'CONSENT_REQUIRED', 'O lead não possui consentimento registrado.')
+  const eligibility = getCadenceEligibility(lead)
+
+  if (!eligibility.eligible) {
+    const reason = describeEligibilityReason(eligibility.reason)
+
+    if (eligibility.reason === 'opt_out') {
+      throw new AppError(409, 'LEAD_NOT_ELIGIBLE', reason ?? 'O lead não é elegível para cadência.')
+    }
+
+    throw new AppError(
+      409,
+      'CONSENT_REQUIRED',
+      reason ?? 'O lead não possui consentimento registrado.',
+    )
   }
 
-  if (lead.optOutAt || lead.status === 'opt_out' || lead.status === 'lost') {
+  if (lead.status === 'lost') {
     throw new AppError(409, 'LEAD_NOT_ELIGIBLE', 'O lead não é elegível para cadência.')
   }
 
