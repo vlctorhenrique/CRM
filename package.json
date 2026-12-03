@@ -19,7 +19,7 @@
     "start:api": "npm run start -w @crm/api",
     "start:web": "npm run start -w @crm/web",
     "typecheck": "npm run build -w @crm/shared && npm run typecheck -w @crm/api && npm run typecheck -w @crm/web",
-    "test": "npm run build -w @crm/shared && npm run test -w @crm/api",
+    "test": "npm run build -w @crm/shared && npm run test -w @crm/api && npm run test -w @crm/web",
     "test:e2e": "npm run build -w @crm/shared && npm run test:e2e -w @crm/api",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
