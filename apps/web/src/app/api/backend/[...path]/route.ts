@@ -65,7 +65,13 @@ async function proxy(
     responseHeaders.append('set-cookie', cookie)
   }
 
-  const responseBody = request.method === 'HEAD' ? null : await upstream.arrayBuffer()
+  const NULL_BODY_STATUSES = new Set([101, 204, 205, 304])
+
+  // ...
+  const responseBody =
+  request.method === 'HEAD' || NULL_BODY_STATUSES.has(upstream.status)
+    ? null
+    : await upstream.arrayBuffer()
 
   return new NextResponse(responseBody, {
     status: upstream.status,
