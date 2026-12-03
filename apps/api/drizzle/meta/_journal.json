@@ -36,6 +36,13 @@
       "when": 1796250262038,
       "tag": "0004_magenta_wind_dancer",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796250664665,
+      "tag": "0005_chemical_micromacro",
+      "breakpoints": true
     }
   ]
 }

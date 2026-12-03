@@ -413,6 +413,9 @@ export const cadenceEnrollments = pgTable(
     leadId: uuid('lead_id')
       .notNull()
       .references(() => leads.id, { onDelete: 'cascade' }),
+    conversationId: uuid('conversation_id').references(() => conversations.id, {
+      onDelete: 'set null',
+    }),
     cadenceId: uuid('cadence_id')
       .notNull()
       .references(() => cadences.id, { onDelete: 'cascade' }),

@@ -236,28 +236,49 @@ export async function processCadenceDueTasks(
           )
           .limit(1)
       : []
-    const [conversation] = await db
-      .select()
-      .from(conversations)
-      .where(
-        and(eq(conversations.tenantId, locked.tenantId), eq(conversations.leadId, locked.leadId)),
-      )
-      .limit(1)
-    const [account] = conversation
+    const [conversationRow] = enrollment.conversationId
       ? await db
-          .select()
-          .from(whatsappAccounts)
+          .select({ conversation: conversations, account: whatsappAccounts })
+          .from(conversations)
+          .innerJoin(whatsappAccounts, eq(conversations.whatsappAccountId, whatsappAccounts.id))
           .where(
             and(
-              eq(whatsappAccounts.id, conversation.whatsappAccountId),
+              eq(conversations.id, enrollment.conversationId),
+              eq(conversations.tenantId, locked.tenantId),
+              eq(conversations.leadId, locked.leadId),
               eq(whatsappAccounts.tenantId, locked.tenantId),
             ),
           )
           .limit(1)
       : []
+    const conversation = conversationRow?.conversation
+    const account = conversationRow?.account
 
     if (!tenant || !template || !conversation || !account) {
-      if (await failTask(db, locked, 'Dados da cadência incompletos', locked.attempts + 1, now)) {
+      if (
+        await failTask(
+          db,
+          locked,
+          'Cadência sem conversa de WhatsApp vinculada',
+          locked.attempts + 1,
+          now,
+        )
+      ) {
+        result.failed += 1
+      }
+      continue
+    }
+
+    if (!account.isActive) {
+      if (
+        await failTask(
+          db,
+          locked,
+          'Número de WhatsApp inativo para esta cadência',
+          locked.attempts + 1,
+          now,
+        )
+      ) {
         result.failed += 1
       }
       continue

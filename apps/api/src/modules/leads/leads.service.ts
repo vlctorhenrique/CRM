@@ -148,8 +148,10 @@ interface ConversationRow {
   assignedUserId: string | null
   assignedUserName: string | null
   accountId: string | null
+  accountLabel: string | null
   accountDisplayPhone: string | null
   accountStatus: 'connected' | 'disconnected' | 'error' | null
+  accountIsActive: boolean | null
 }
 
 function toConversationView(row: ConversationRow): ConversationView {
@@ -174,6 +176,7 @@ async function findConversationRow(
   db: AppDatabase,
   tenantId: string,
   leadId: string,
+  conversationId?: string,
 ): Promise<ConversationRow | null> {
   const [row] = await db
     .select({
@@ -191,14 +194,22 @@ async function findConversationRow(
       assignedUserId: leads.ownerUserId,
       assignedUserName: users.name,
       accountId: whatsappAccounts.id,
+      accountLabel: whatsappAccounts.label,
       accountDisplayPhone: whatsappAccounts.displayPhoneNumber,
       accountStatus: whatsappAccounts.status,
+      accountIsActive: whatsappAccounts.isActive,
     })
     .from(conversations)
     .innerJoin(leads, eq(conversations.leadId, leads.id))
     .leftJoin(users, eq(leads.ownerUserId, users.id))
     .leftJoin(whatsappAccounts, eq(conversations.whatsappAccountId, whatsappAccounts.id))
-    .where(and(eq(conversations.tenantId, tenantId), eq(conversations.leadId, leadId)))
+    .where(
+      and(
+        eq(conversations.tenantId, tenantId),
+        eq(conversations.leadId, leadId),
+        ...(conversationId ? [eq(conversations.id, conversationId)] : []),
+      ),
+    )
     .orderBy(desc(conversations.lastMessageAt), desc(conversations.createdAt))
     .limit(1)
 
@@ -751,7 +762,56 @@ export async function sendLeadMessage(
     )
   }
 
-  const conversationRow = await findConversationRow(db, tenantId, leadId)
+  const conversationOptions = await db
+    .select({
+      id: conversations.id,
+      label: whatsappAccounts.label,
+      displayPhoneNumber: whatsappAccounts.displayPhoneNumber,
+    })
+    .from(conversations)
+    .leftJoin(whatsappAccounts, eq(conversations.whatsappAccountId, whatsappAccounts.id))
+    .where(and(eq(conversations.tenantId, tenantId), eq(conversations.leadId, leadId)))
+    .orderBy(desc(conversations.lastMessageAt), desc(conversations.createdAt))
+
+  if (conversationOptions.length === 0) {
+    throw new AppError(
+      409,
+      'NO_WHATSAPP_CONVERSATION',
+      'Este lead ainda não possui conversa no WhatsApp.',
+    )
+  }
+
+  if (input.conversationId) {
+    const found = conversationOptions.some((option) => option.id === input.conversationId)
+
+    if (!found) {
+      throw new AppError(
+        409,
+        'CONVERSATION_NOT_FOUND',
+        'A conversa informada não pertence a este lead.',
+      )
+    }
+  } else if (conversationOptions.length > 1) {
+    throw new AppError(
+      409,
+      'CONVERSATION_REQUIRED',
+      'Este lead possui mais de uma conversa. Escolha por qual número enviar.',
+      {
+        conversations: conversationOptions.map((option) => ({
+          id: option.id,
+          label: option.label,
+          displayPhoneNumber: option.displayPhoneNumber,
+        })),
+      },
+    )
+  }
+
+  const conversationRow = await findConversationRow(
+    db,
+    tenantId,
+    leadId,
+    input.conversationId,
+  )
 
   if (!conversationRow?.accountId) {
     throw new AppError(
@@ -774,6 +834,14 @@ export async function sendLeadMessage(
 
   if (!account) {
     throw new AppError(409, 'WHATSAPP_ACCOUNT_NOT_FOUND', 'Número de WhatsApp não configurado.')
+  }
+
+  if (!account.isActive) {
+    throw new AppError(
+      409,
+      'WHATSAPP_ACCOUNT_INACTIVE',
+      'O número de WhatsApp desta conversa está inativo.',
+    )
   }
 
   const windowExpiresAt = conversationRow.lastInboundAt

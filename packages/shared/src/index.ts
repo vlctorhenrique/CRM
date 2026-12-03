@@ -501,6 +501,7 @@ export const sendMessageSchema = z.object({
     .trim()
     .min(1, 'Escreva uma mensagem')
     .max(4096, 'A mensagem deve ter no máximo 4096 caracteres'),
+  conversationId: z.uuid().optional(),
 })
 
 export type SendMessageInput = z.infer<typeof sendMessageSchema>
@@ -665,6 +666,7 @@ export type UpdateCadenceInput = z.infer<typeof updateCadenceSchema>
 export const enrollLeadSchema = z.object({
   leadId: z.uuid(),
   cadenceId: z.uuid(),
+  conversationId: z.uuid().optional(),
 })
 
 export type EnrollLeadInput = z.infer<typeof enrollLeadSchema>
@@ -915,6 +917,9 @@ export interface CadenceEnrollmentView {
   leadId: string
   leadName: string | null
   phone: string
+  conversationId: string | null
+  accountLabel: string | null
+  accountDisplayPhone: string | null
   cadenceId: string
   cadenceName: string
   status: CadenceEnrollmentStatus
@@ -936,6 +941,10 @@ export interface CadenceEligibleLead {
   ownerUserId: string | null
   ownerName: string | null
   interestProcedure: string | null
+  conversationId: string | null
+  conversationLabel: string | null
+  conversationPhone: string | null
+  conversationCount: number
   eligible: boolean
   reasons: string[]
 }

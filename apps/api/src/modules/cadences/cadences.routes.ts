@@ -2,6 +2,7 @@ import {
   CADENCE_ENROLLMENT_STATUSES,
   CADENCE_STATUSES,
   createCadenceSchema,
+  enrollLeadSchema,
   updateCadenceEnrollmentSchema,
   updateCadenceSchema,
 } from '@crm/shared'
@@ -21,7 +22,7 @@ import {
   updateEnrollment,
 } from './cadences.service.js'
 
-const enrollBodySchema = z.object({ leadId: z.uuid() })
+const enrollBodySchema = enrollLeadSchema.omit({ cadenceId: true })
 
 const cadenceParamsSchema = z.object({ cadenceId: z.uuid() })
 const enrollmentParamsSchema = z.object({ enrollmentId: z.uuid() })
@@ -144,12 +145,12 @@ export async function registerCadenceRoutes(app: FastifyInstance): Promise<void>
     async (request, reply) => {
       const auth = getAuthContext(request)
       const { cadenceId } = parseInput(cadenceParamsSchema, request.params)
-      const { leadId } = parseInput(enrollBodySchema, request.body)
+      const { leadId, conversationId } = parseInput(enrollBodySchema, request.body)
       const enrollment = await enrollLead(
         app.db,
         { user: auth.user },
         auth.tenant.id,
-        { leadId, cadenceId },
+        { leadId, cadenceId, conversationId },
         app.config.cadenceMaxAttempts,
         metadataFrom(request),
       )
