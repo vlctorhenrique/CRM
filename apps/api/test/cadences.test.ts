@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { TenantRecord, UserRecord } from '../src/db/schema/index.js'
-import { cadenceTasks } from '../src/db/schema/index.js'
+import { cadenceTasks, conversations } from '../src/db/schema/index.js'
 import {
   createTestContext,
   loginAs,
@@ -21,12 +21,14 @@ describe('cadências e inscrições', () => {
   let cadenceId: string
   let leadId: string
   let enrollmentId: string
+  let accountId: string
 
   beforeAll(async () => {
     context = await createTestContext()
     tenant = await seedTenant(context.db, { slug: 'cadences-test' })
     admin = await seedUser(context.db, { tenantId: tenant.id, role: 'admin' })
-    await seedWhatsAppAccount(context.db, { tenantId: tenant.id })
+    const account = await seedWhatsAppAccount(context.db, { tenantId: tenant.id })
+    accountId = account.id
     adminCookie = (await loginAs(context.app, admin.email)).cookie
 
     templateIds = []
@@ -56,6 +58,19 @@ describe('cadências e inscrições', () => {
       payload: { name: 'Lead Cadência', phone: '11977777777', ownerUserId: admin.id },
     })
     leadId = createdLead.json().lead.id as string
+
+    await context.db.insert(conversations).values({
+      id: randomUUID(),
+      tenantId: tenant.id,
+      leadId,
+      whatsappAccountId: account.id,
+      status: 'open',
+      humanTakeover: false,
+      unreadCount: 0,
+      lastInboundAt: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
 
     const consent = await context.app.inject({
       method: 'POST',
@@ -255,6 +270,19 @@ describe('cadências e inscrições', () => {
       url: `/v1/leads/${eligibleLeadId}/consent`,
       headers: { cookie: adminCookie },
       payload: { status: 'granted', evidence: 'Contato telefônico', textVersion: 'v1' },
+    })
+
+    await context.db.insert(conversations).values({
+      id: randomUUID(),
+      tenantId: tenant.id,
+      leadId: eligibleLeadId,
+      whatsappAccountId: accountId,
+      status: 'open',
+      humanTakeover: false,
+      unreadCount: 0,
+      lastInboundAt: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
     })
 
     const blocked = await context.app.inject({

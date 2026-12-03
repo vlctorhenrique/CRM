@@ -1,9 +1,10 @@
-import { type NextRequest, NextResponse } from 'next/server'
+import { type NextRequest, NextResponse } from 'next/server.js'
 
 const API_INTERNAL_URL = (process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:3333').replace(
   /\/$/,
   '',
 )
+const NULL_BODY_STATUSES = new Set([101, 204, 205, 304])
 
 async function proxy(
   request: NextRequest,
@@ -65,13 +66,10 @@ async function proxy(
     responseHeaders.append('set-cookie', cookie)
   }
 
-  const NULL_BODY_STATUSES = new Set([101, 204, 205, 304])
-
-  // ...
   const responseBody =
-  request.method === 'HEAD' || NULL_BODY_STATUSES.has(upstream.status)
-    ? null
-    : await upstream.arrayBuffer()
+    request.method === 'HEAD' || NULL_BODY_STATUSES.has(upstream.status)
+      ? null
+      : await upstream.arrayBuffer()
 
   return new NextResponse(responseBody, {
     status: upstream.status,

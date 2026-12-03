@@ -22,6 +22,27 @@
       "when": 1795568816684,
       "tag": "0002_abnormal_thor",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796249903838,
+      "tag": "0003_remarkable_ken_ellis",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796250262038,
+      "tag": "0004_magenta_wind_dancer",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796250664665,
+      "tag": "0005_chemical_micromacro",
+      "breakpoints": true
     }
   ]
 }

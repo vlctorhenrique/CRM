@@ -152,7 +152,14 @@ export const whatsappAccounts = pgTable(
     phoneNumberId: text('phone_number_id').notNull(),
     wabaId: text('waba_id'),
     displayPhoneNumber: text('display_phone_number').notNull(),
+    label: text('label').notNull(),
+    productLine: text('product_line'),
+    agency: text('agency'),
     status: whatsappConnectionStatusEnum('status').notNull().default('disconnected'),
+    isActive: boolean('is_active').notNull().default(true),
+    dailySendLimit: integer('daily_send_limit'),
+    accessTokenEncrypted: text('access_token_encrypted'),
+    accessTokenLast4: text('access_token_last4'),
     initialMessage: text('initial_message'),
     aiEnabled: boolean('ai_enabled').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -161,6 +168,7 @@ export const whatsappAccounts = pgTable(
   (table) => [
     uniqueIndex('whatsapp_accounts_phone_number_id_unique').on(table.phoneNumberId),
     index('whatsapp_accounts_tenant_idx').on(table.tenantId),
+    index('whatsapp_accounts_tenant_active_idx').on(table.tenantId, table.isActive),
   ],
 )
 
@@ -177,6 +185,10 @@ export const leads = pgTable(
     source: leadSourceEnum('source').notNull().default('manual'),
     status: leadStatusEnum('status').notNull().default('new'),
     ownerUserId: uuid('owner_user_id').references(() => users.id, { onDelete: 'set null' }),
+    firstWhatsappAccountId: uuid('first_whatsapp_account_id').references(
+      () => whatsappAccounts.id,
+      { onDelete: 'restrict' },
+    ),
     interestProcedure: text('interest_procedure'),
     objective: text('objective'),
     bodyRegion: text('body_region'),
@@ -197,6 +209,7 @@ export const leads = pgTable(
     index('leads_tenant_status_idx').on(table.tenantId, table.status),
     index('leads_tenant_owner_idx').on(table.tenantId, table.ownerUserId),
     index('leads_tenant_created_idx').on(table.tenantId, table.createdAt),
+    index('leads_first_whatsapp_account_idx').on(table.firstWhatsappAccountId),
   ],
 )
 
@@ -220,6 +233,7 @@ export const conversations = pgTable(
     lastMessagePreview: text('last_message_preview'),
     lastMessageAt: timestamp('last_message_at', { withTimezone: true }),
     lastInboundAt: timestamp('last_inbound_at', { withTimezone: true }),
+    initialMessageSentAt: timestamp('initial_message_sent_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -399,6 +413,9 @@ export const cadenceEnrollments = pgTable(
     leadId: uuid('lead_id')
       .notNull()
       .references(() => leads.id, { onDelete: 'cascade' }),
+    conversationId: uuid('conversation_id').references(() => conversations.id, {
+      onDelete: 'set null',
+    }),
     cadenceId: uuid('cadence_id')
       .notNull()
       .references(() => cadences.id, { onDelete: 'cascade' }),

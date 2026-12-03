@@ -23,10 +23,12 @@ import {
   cadenceSteps,
   cadences,
   cadenceTasks,
+  conversations,
   leads,
   messageTemplates,
   tenants,
   users,
+  whatsappAccounts,
 } from '../../db/schema/index.js'
 import { recordAudit } from '../../lib/audit.js'
 import { AppError, notFound } from '../../lib/errors.js'
@@ -319,10 +321,14 @@ async function toEnrollmentView(
       leadName: leads.name,
       phone: leads.phoneNormalized,
       cadenceName: cadences.name,
+      accountLabel: whatsappAccounts.label,
+      accountDisplayPhone: whatsappAccounts.displayPhoneNumber,
     })
     .from(cadenceEnrollments)
     .leftJoin(leads, eq(cadenceEnrollments.leadId, leads.id))
     .leftJoin(cadences, eq(cadenceEnrollments.cadenceId, cadences.id))
+    .leftJoin(conversations, eq(cadenceEnrollments.conversationId, conversations.id))
+    .leftJoin(whatsappAccounts, eq(conversations.whatsappAccountId, whatsappAccounts.id))
     .where(and(eq(cadenceEnrollments.id, enrollmentId), eq(cadenceEnrollments.tenantId, tenantId)))
     .limit(1)
 
@@ -335,6 +341,9 @@ async function toEnrollmentView(
     leadId: row.enrollment.leadId,
     leadName: row.leadName,
     phone: row.phone ?? '',
+    conversationId: row.enrollment.conversationId,
+    accountLabel: row.accountLabel,
+    accountDisplayPhone: row.accountDisplayPhone,
     cadenceId: row.enrollment.cadenceId,
     cadenceName: row.cadenceName ?? '',
     status: row.enrollment.status,
@@ -412,6 +421,39 @@ async function collectEligibility(
       ),
     )
   const scheduledLeadIds = new Set(scheduledAppointments.map((item) => item.leadId))
+  const leadIds = rows.map((row) => row.leadId)
+  const conversationRows =
+    leadIds.length > 0
+      ? await db
+          .select({
+            leadId: conversations.leadId,
+            id: conversations.id,
+            label: whatsappAccounts.label,
+            displayPhoneNumber: whatsappAccounts.displayPhoneNumber,
+            lastInboundAt: conversations.lastInboundAt,
+            lastMessageAt: conversations.lastMessageAt,
+            createdAt: conversations.createdAt,
+          })
+          .from(conversations)
+          .leftJoin(whatsappAccounts, eq(conversations.whatsappAccountId, whatsappAccounts.id))
+          .where(and(eq(conversations.tenantId, tenantId), inArray(conversations.leadId, leadIds)))
+      : []
+  const conversationsByLead = new Map<string, typeof conversationRows>()
+
+  for (const conversation of conversationRows) {
+    const items = conversationsByLead.get(conversation.leadId) ?? []
+    items.push(conversation)
+    conversationsByLead.set(conversation.leadId, items)
+  }
+
+  for (const items of conversationsByLead.values()) {
+    items.sort((first, second) => {
+      const firstAt = first.lastInboundAt ?? first.lastMessageAt ?? first.createdAt
+      const secondAt = second.lastInboundAt ?? second.lastMessageAt ?? second.createdAt
+
+      return secondAt.getTime() - firstAt.getTime()
+    })
+  }
 
   return rows.map((row) => {
     const reasons: string[] = []
@@ -436,6 +478,9 @@ async function collectEligibility(
       reasons.push('Possui agendamento ativo')
     }
 
+    const leadConversations = conversationsByLead.get(row.leadId) ?? []
+    const defaultConversation = leadConversations[0]
+
     return {
       leadId: row.leadId,
       name: row.name,
@@ -444,6 +489,10 @@ async function collectEligibility(
       ownerUserId: row.ownerUserId,
       ownerName: row.ownerName,
       interestProcedure: row.interestProcedure,
+      conversationId: defaultConversation?.id ?? null,
+      conversationLabel: defaultConversation?.label ?? null,
+      conversationPhone: defaultConversation?.displayPhoneNumber ?? null,
+      conversationCount: leadConversations.length,
       eligible: reasons.length === 0,
       reasons,
     }
@@ -546,6 +595,68 @@ export async function enrollLeadsBatch(
   return { preview, enrolled, failed }
 }
 
+async function resolveEnrollmentConversation(
+  db: AppDatabase,
+  tenantId: string,
+  leadId: string,
+  conversationId?: string,
+): Promise<{ id: string; isActive: boolean }> {
+  const rows = await db
+    .select({
+      id: conversations.id,
+      isActive: whatsappAccounts.isActive,
+      lastInboundAt: conversations.lastInboundAt,
+      lastMessageAt: conversations.lastMessageAt,
+      createdAt: conversations.createdAt,
+    })
+    .from(conversations)
+    .innerJoin(whatsappAccounts, eq(conversations.whatsappAccountId, whatsappAccounts.id))
+    .where(
+      and(
+        eq(conversations.tenantId, tenantId),
+        eq(conversations.leadId, leadId),
+        ...(conversationId ? [eq(conversations.id, conversationId)] : []),
+      ),
+    )
+
+  if (rows.length === 0) {
+    throw new AppError(
+      409,
+      conversationId ? 'CONVERSATION_NOT_FOUND' : 'NO_WHATSAPP_CONVERSATION',
+      conversationId
+        ? 'A conversa informada não pertence a este lead.'
+        : 'Este lead ainda não possui conversa no WhatsApp.',
+    )
+  }
+
+  rows.sort((first, second) => {
+    const firstAt = first.lastInboundAt ?? first.lastMessageAt ?? first.createdAt
+    const secondAt = second.lastInboundAt ?? second.lastMessageAt ?? second.createdAt
+
+    return secondAt.getTime() - firstAt.getTime()
+  })
+
+  const chosen = rows[0]
+
+  if (!chosen) {
+    throw new AppError(
+      409,
+      'NO_WHATSAPP_CONVERSATION',
+      'Este lead ainda não possui conversa no WhatsApp.',
+    )
+  }
+
+  if (!chosen.isActive) {
+    throw new AppError(
+      409,
+      'WHATSAPP_ACCOUNT_INACTIVE',
+      'O número de WhatsApp desta conversa está inativo.',
+    )
+  }
+
+  return chosen
+}
+
 export async function enrollLead(
   db: AppDatabase,
   context: CadenceContext,
@@ -634,6 +745,13 @@ export async function enrollLead(
     throw new AppError(409, 'CADENCE_WITHOUT_STEPS', 'A cadência não possui passos.')
   }
 
+  const targetConversation = await resolveEnrollmentConversation(
+    db,
+    tenantId,
+    input.leadId,
+    input.conversationId,
+  )
+
   const now = new Date()
   let cursor = now
   const scheduledTimes = steps.map((step) => {
@@ -652,6 +770,7 @@ export async function enrollLead(
       id: enrollmentId,
       tenantId,
       leadId: input.leadId,
+      conversationId: targetConversation.id,
       cadenceId: cadence.id,
       status: 'active',
       currentStep: 0,
@@ -691,7 +810,11 @@ export async function enrollLead(
     action: 'cadence.enrolled',
     entityType: 'cadence_enrollment',
     entityId: enrollmentId,
-    metadata: { leadId: input.leadId, cadenceId: cadence.id },
+    metadata: {
+      leadId: input.leadId,
+      cadenceId: cadence.id,
+      conversationId: targetConversation.id,
+    },
     ip: metadata.ip,
     userAgent: metadata.userAgent,
   })

@@ -282,6 +282,7 @@ async function findOrCreateLead(
   db: AppDatabase,
   input: {
     tenantId: string
+    accountId: string
     name: string | null
     phone: string
     rawPhone: string
@@ -303,6 +304,10 @@ async function findOrCreateLead(
 
     if (!existing.name && input.name) {
       updates.name = input.name
+    }
+
+    if (!existing.firstWhatsappAccountId) {
+      updates.firstWhatsappAccountId = input.accountId
     }
 
     if (input.optOut && !existing.optOutAt) {
@@ -328,6 +333,7 @@ async function findOrCreateLead(
       name: input.name,
       phoneNormalized: input.phone,
       phoneRaw: input.rawPhone,
+      firstWhatsappAccountId: input.accountId,
       source: 'whatsapp',
       status: input.optOut ? 'opt_out' : 'first_contact',
       consentStatus: input.optOut ? 'revoked' : 'unknown',
@@ -467,6 +473,7 @@ async function processInboundMessage(
   const optOut = text ? isOptOutMessage(text) : false
   const { lead, created } = await findOrCreateLead(db, {
     tenantId: account.tenantId,
+    accountId: account.id,
     name: contactName,
     phone,
     rawPhone: message.from,
@@ -520,7 +527,7 @@ async function processInboundMessage(
       action: 'lead.created_from_whatsapp',
       entityType: 'lead',
       entityId: lead.id,
-      metadata: { phone, conversationId: conversation.id },
+      metadata: { phone, conversationId: conversation.id, whatsappAccountId: account.id },
     })
   }
 
@@ -536,7 +543,7 @@ async function processInboundMessage(
     return
   }
 
-  if (lead.initialMessageSentAt || config.whatsappMode === 'disabled') {
+  if (conversation.initialMessageSentAt || config.whatsappMode === 'disabled') {
     return
   }
 
@@ -546,15 +553,20 @@ async function processInboundMessage(
     return
   }
 
-  const [claimedLead] = await db
+  const [claimedConversation] = await db
+    .update(conversations)
+    .set({ initialMessageSentAt: now, updatedAt: now })
+    .where(and(eq(conversations.id, conversation.id), isNull(conversations.initialMessageSentAt)))
+    .returning({ id: conversations.id })
+
+  if (!claimedConversation) {
+    return
+  }
+
+  await db
     .update(leads)
     .set({ initialMessageSentAt: now, updatedAt: now })
     .where(and(eq(leads.id, lead.id), isNull(leads.initialMessageSentAt)))
-    .returning({ id: leads.id })
-
-  if (!claimedLead) {
-    return
-  }
 
   const sendResult = await sendWhatsAppText(config, account, phone, initialMessage)
 
@@ -595,6 +607,7 @@ async function processInboundMessage(
     entityId: lead.id,
     metadata: {
       phone,
+      whatsappAccountId: account.id,
       dryRun: sendResult.dryRun,
       error: sendResult.errorMessage,
     },
@@ -694,7 +707,12 @@ export async function processWebhookPayload(
       const [account] = await db
         .select()
         .from(whatsappAccounts)
-        .where(eq(whatsappAccounts.phoneNumberId, value.metadata.phone_number_id))
+        .where(
+          and(
+            eq(whatsappAccounts.phoneNumberId, value.metadata.phone_number_id),
+            eq(whatsappAccounts.isActive, true),
+          ),
+        )
         .limit(1)
 
       const contactNames = new Map<string, string>()
@@ -720,7 +738,12 @@ export async function processWebhookPayload(
         }
 
         if (!account) {
-          await finishEvent(db, eventKey, 'ignored', 'Número do WhatsApp não configurado.')
+          await finishEvent(
+            db,
+            eventKey,
+            'ignored',
+            'Número do WhatsApp não configurado ou inativo.',
+          )
           ignored += 1
           continue
         }
@@ -757,7 +780,12 @@ export async function processWebhookPayload(
         }
 
         if (!account) {
-          await finishEvent(db, eventKey, 'ignored', 'Número do WhatsApp não configurado.')
+          await finishEvent(
+            db,
+            eventKey,
+            'ignored',
+            'Número do WhatsApp não configurado ou inativo.',
+          )
           ignored += 1
           continue
         }

@@ -501,16 +501,44 @@ export const sendMessageSchema = z.object({
     .trim()
     .min(1, 'Escreva uma mensagem')
     .max(4096, 'A mensagem deve ter no máximo 4096 caracteres'),
+  conversationId: z.uuid().optional(),
 })
 
 export type SendMessageInput = z.infer<typeof sendMessageSchema>
 
+const whatsappAccountLabelSchema = z
+  .string()
+  .trim()
+  .min(1, 'Informe um rótulo para o número')
+  .max(80)
+
+export const createWhatsAppAccountSchema = z.object({
+  label: whatsappAccountLabelSchema,
+  productLine: z.string().trim().max(80).nullable().optional(),
+  agency: z.string().trim().max(80).nullable().optional(),
+  phoneNumberId: z.string().trim().min(1, 'Informe o phone number ID').max(64),
+  wabaId: z.string().trim().max(64).nullable().optional(),
+  displayPhoneNumber: z.string().trim().min(1, 'Informe o número exibido').max(32),
+  initialMessage: z.string().trim().max(1024).nullable().optional(),
+  accessToken: z.string().trim().min(8, 'Token inválido').max(2048).optional(),
+  dailySendLimit: z.coerce.number().int().min(1).max(10_000).nullable().optional(),
+  aiEnabled: z.boolean().optional(),
+  status: z.enum(WHATSAPP_CONNECTION_STATUSES).optional(),
+})
+
+export type CreateWhatsAppAccountInput = z.infer<typeof createWhatsAppAccountSchema>
+
 export const updateWhatsAppAccountSchema = z
   .object({
+    label: whatsappAccountLabelSchema.optional(),
+    productLine: z.string().trim().max(80).nullable().optional(),
+    agency: z.string().trim().max(80).nullable().optional(),
     phoneNumberId: z.string().trim().min(1, 'Informe o phone number ID').max(64).optional(),
     wabaId: z.string().trim().max(64).nullable().optional(),
     displayPhoneNumber: z.string().trim().min(1, 'Informe o número exibido').max(32).optional(),
     initialMessage: z.string().trim().max(1024).nullable().optional(),
+    accessToken: z.string().trim().min(8, 'Token inválido').max(2048).optional(),
+    dailySendLimit: z.coerce.number().int().min(1).max(10_000).nullable().optional(),
     aiEnabled: z.boolean().optional(),
     status: z.enum(WHATSAPP_CONNECTION_STATUSES).optional(),
   })
@@ -638,6 +666,7 @@ export type UpdateCadenceInput = z.infer<typeof updateCadenceSchema>
 export const enrollLeadSchema = z.object({
   leadId: z.uuid(),
   cadenceId: z.uuid(),
+  conversationId: z.uuid().optional(),
 })
 
 export type EnrollLeadInput = z.infer<typeof enrollLeadSchema>
@@ -681,6 +710,9 @@ export const listReportsQuerySchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
   ownerUserId: z.uuid().optional(),
+  whatsappAccountId: z.uuid().optional(),
+  productLine: z.string().trim().min(1).max(80).optional(),
+  agency: z.string().trim().min(1).max(80).optional(),
 })
 
 export type ListReportsQuery = z.infer<typeof listReportsQuerySchema>
@@ -701,6 +733,9 @@ export interface LeadListItem {
   unreadCount: number
   lastMessagePreview: string | null
   lastMessageAt: string | null
+  firstWhatsappAccountId: string | null
+  firstWhatsappAccountLabel: string | null
+  firstWhatsappAccountDisplayPhone: string | null
 }
 
 export interface LeadListResponse {
@@ -733,6 +768,9 @@ export interface LeadDetail {
   updatedAt: string
   conversationId: string | null
   unreadCount: number
+  firstWhatsappAccountId: string | null
+  firstWhatsappAccountLabel: string | null
+  firstWhatsappAccountDisplayPhone: string | null
 }
 
 export interface ConversationView {
@@ -749,6 +787,9 @@ export interface ConversationView {
   lastInboundAt: string | null
   assignedUserId: string | null
   assignedUserName: string | null
+  whatsappAccountId: string | null
+  whatsappAccountLabel: string | null
+  whatsappAccountDisplayPhone: string | null
 }
 
 export interface ConversationListResponse {
@@ -772,6 +813,7 @@ export interface MessageView {
 export interface LeadDetailResponse {
   lead: LeadDetail
   conversation: ConversationView | null
+  conversations: ConversationView[]
   messages: MessageView[]
   whatsapp: {
     displayPhoneNumber: string
@@ -784,14 +826,22 @@ export interface LeadDetailResponse {
 
 export interface WhatsAppAccountView {
   id: string
+  label: string
+  productLine: string | null
+  agency: string | null
   phoneNumberId: string
   wabaId: string | null
   displayPhoneNumber: string
   status: WhatsAppConnectionStatus
+  isActive: boolean
+  dailySendLimit: number | null
+  sentToday: number
   initialMessage: string | null
   aiEnabled: boolean
   mode: WhatsAppMode
   credentialsConfigured: boolean
+  hasAccessToken: boolean
+  accessTokenLast4: string | null
   updatedAt: string
 }
 
@@ -880,6 +930,9 @@ export interface CadenceEnrollmentView {
   leadId: string
   leadName: string | null
   phone: string
+  conversationId: string | null
+  accountLabel: string | null
+  accountDisplayPhone: string | null
   cadenceId: string
   cadenceName: string
   status: CadenceEnrollmentStatus
@@ -901,6 +954,10 @@ export interface CadenceEligibleLead {
   ownerUserId: string | null
   ownerName: string | null
   interestProcedure: string | null
+  conversationId: string | null
+  conversationLabel: string | null
+  conversationPhone: string | null
+  conversationCount: number
   eligible: boolean
   reasons: string[]
 }

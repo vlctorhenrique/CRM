@@ -67,6 +67,7 @@ async function main(): Promise<void> {
     await ensureWhatsAppAccount(db, tenant.id, {
       phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID ?? `pending-${tenant.id}`,
       displayPhoneNumber: process.env.WHATSAPP_PHONE_NUMBER ?? 'Não configurado',
+      label: process.env.WHATSAPP_ACCOUNT_LABEL ?? 'Principal',
       status: process.env.WHATSAPP_PHONE_NUMBER_ID ? 'connected' : 'disconnected',
       initialMessage:
         process.env.WHATSAPP_INITIAL_MESSAGE ??

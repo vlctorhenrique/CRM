@@ -15,9 +15,11 @@ import {
   whatsappAccounts,
 } from '../../db/schema/index.js'
 import { sendWhatsAppText } from '../whatsapp/whatsapp.client.js'
+import { countSentTodayByAccount } from '../whatsapp/whatsapp.service.js'
 import {
   formatZonedDateKey,
   getZonedDateParts,
+  getZonedDayBounds,
   isWithinBusinessHours,
   nextAllowedTime,
 } from './business-hours.js'
@@ -236,28 +238,49 @@ export async function processCadenceDueTasks(
           )
           .limit(1)
       : []
-    const [conversation] = await db
-      .select()
-      .from(conversations)
-      .where(
-        and(eq(conversations.tenantId, locked.tenantId), eq(conversations.leadId, locked.leadId)),
-      )
-      .limit(1)
-    const [account] = conversation
+    const [conversationRow] = enrollment.conversationId
       ? await db
-          .select()
-          .from(whatsappAccounts)
+          .select({ conversation: conversations, account: whatsappAccounts })
+          .from(conversations)
+          .innerJoin(whatsappAccounts, eq(conversations.whatsappAccountId, whatsappAccounts.id))
           .where(
             and(
-              eq(whatsappAccounts.id, conversation.whatsappAccountId),
+              eq(conversations.id, enrollment.conversationId),
+              eq(conversations.tenantId, locked.tenantId),
+              eq(conversations.leadId, locked.leadId),
               eq(whatsappAccounts.tenantId, locked.tenantId),
             ),
           )
           .limit(1)
       : []
+    const conversation = conversationRow?.conversation
+    const account = conversationRow?.account
 
     if (!tenant || !template || !conversation || !account) {
-      if (await failTask(db, locked, 'Dados da cadência incompletos', locked.attempts + 1, now)) {
+      if (
+        await failTask(
+          db,
+          locked,
+          'Cadência sem conversa de WhatsApp vinculada',
+          locked.attempts + 1,
+          now,
+        )
+      ) {
+        result.failed += 1
+      }
+      continue
+    }
+
+    if (!account.isActive) {
+      if (
+        await failTask(
+          db,
+          locked,
+          'Número de WhatsApp inativo para esta cadência',
+          locked.attempts + 1,
+          now,
+        )
+      ) {
         result.failed += 1
       }
       continue
@@ -267,9 +290,33 @@ export async function processCadenceDueTasks(
       const nextAt = nextAllowedTime(now, tenant.businessHours, tenant.timezone)
       await db
         .update(cadenceTasks)
-        .set({ scheduledAt: nextAt, lockedAt: null, updatedAt: now })
+        .set({ status: 'pending', scheduledAt: nextAt, lockedAt: null, updatedAt: now })
         .where(eq(cadenceTasks.id, locked.id))
       continue
+    }
+
+    if (account.dailySendLimit !== null) {
+      const sentToday = await countSentTodayByAccount(
+        db,
+        locked.tenantId,
+        [account.id],
+        tenant.timezone,
+        now,
+      )
+
+      if ((sentToday.get(account.id) ?? 0) >= account.dailySendLimit) {
+        const day = getZonedDayBounds(now, tenant.timezone)
+        const nextAt = nextAllowedTime(
+          new Date(day.end.getTime() + 1000),
+          tenant.businessHours,
+          tenant.timezone,
+        )
+        await db
+          .update(cadenceTasks)
+          .set({ status: 'pending', scheduledAt: nextAt, lockedAt: null, updatedAt: now })
+          .where(eq(cadenceTasks.id, locked.id))
+        continue
+      }
     }
 
     const parts = getZonedDateParts(locked.scheduledAt, tenant.timezone)

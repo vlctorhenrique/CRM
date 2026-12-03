@@ -137,7 +137,7 @@ export function LeadWorkspace({
     try {
       await apiRequest(`/v1/leads/${lead.id}/messages`, {
         method: 'POST',
-        body: JSON.stringify({ body: text }),
+        body: JSON.stringify({ body: text, conversationId: conversation?.id }),
       })
       setText('')
       setNotice(

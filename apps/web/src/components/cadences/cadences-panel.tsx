@@ -47,6 +47,7 @@ export function CadencesPanel({
   const [preview, setPreview] = useState<CadenceBatchPreview | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const selectedEligible = eligibleLeads.find((item) => item.leadId === leadId)
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true)
@@ -246,6 +247,15 @@ export function CadencesPanel({
                   </option>
                 ))}
               </select>
+              {selectedEligible?.conversationLabel ? (
+                <span className="block text-xs text-muted">
+                  Enviará por {selectedEligible.conversationLabel}{' '}
+                  {selectedEligible.conversationPhone}
+                  {selectedEligible.conversationCount > 1
+                    ? ` (${selectedEligible.conversationCount} conversas, usa a mais recente)`
+                    : ''}
+                </span>
+              ) : null}
             </label>
             <label className="min-w-48 flex-1 space-y-1.5">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted">
@@ -278,7 +288,12 @@ export function CadencesPanel({
                     <p className="text-sm font-semibold text-ink">
                       {enrollment.leadName ?? enrollment.phone}
                     </p>
-                    <p className="text-xs text-muted">{enrollment.cadenceName}</p>
+                    <p className="text-xs text-muted">
+                      {enrollment.cadenceName}
+                      {enrollment.accountLabel
+                        ? ` · ${enrollment.accountLabel} ${enrollment.accountDisplayPhone ?? ''}`
+                        : ''}
+                    </p>
                   </div>
                   <Badge tone={enrollment.status === 'active' ? 'success' : 'neutral'}>
                     {enrollment.status}
@@ -386,6 +401,11 @@ export function CadencesPanel({
                     {item.name ?? item.phone}
                   </span>
                   <span className="text-xs text-muted">{item.ownerName ?? 'Não atribuído'}</span>
+                  <span className="text-xs text-muted">
+                    {item.conversationLabel
+                      ? `${item.conversationLabel} ${item.conversationPhone ?? ''}`
+                      : 'Sem conversa'}
+                  </span>
                   {item.eligible ? (
                     <Badge tone="success">Elegível</Badge>
                   ) : (

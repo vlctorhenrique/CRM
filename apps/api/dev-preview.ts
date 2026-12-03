@@ -94,6 +94,7 @@ async function seed(db: AppDatabase, accountDefaults: PreviewAccountDefaults): P
   const account = await ensureWhatsAppAccount(db, tenant.id, {
     phoneNumberId: accountDefaults.phoneNumberId,
     displayPhoneNumber: accountDefaults.displayPhoneNumber,
+    label: process.env.WHATSAPP_ACCOUNT_LABEL ?? 'Principal',
     status: 'connected',
     initialMessage: accountDefaults.initialMessage,
   })
@@ -327,6 +328,7 @@ async function seed(db: AppDatabase, accountDefaults: PreviewAccountDefaults): P
       name: demo.name,
       phoneNormalized: demo.phone,
       phoneRaw: demo.phone,
+      firstWhatsappAccountId: demo.messages.length > 0 ? account.id : null,
       source: demo.messages.length > 0 ? 'whatsapp' : 'instagram',
       status: demo.status,
       ownerUserId: demo.ownerUserId,
@@ -369,6 +371,10 @@ async function seed(db: AppDatabase, accountDefaults: PreviewAccountDefaults): P
       lastInboundAt: lastInbound
         ? new Date(now.getTime() - lastInbound.minutesAgo * 60 * 1000)
         : null,
+      initialMessageSentAt:
+        demo.messages.length > 1
+          ? new Date(now.getTime() - (demo.messages[1]?.minutesAgo ?? 0) * 60 * 1000)
+          : null,
       createdAt,
       updatedAt: now,
     })
