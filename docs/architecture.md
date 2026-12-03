@@ -51,17 +51,17 @@ Todas as entidades de negócio têm `tenant_id`. O `tenant_id` efetivo vem exclu
 
 ## RBAC
 
-| Capacidade                    | Admin | Gerente | SDR                |
-| ----------------------------- | ----- | ------- | ------------------ |
-| Ver dashboard e configurações | Sim   | Sim     | Sim                |
-| Listar equipe                 | Sim   | Sim     | Não                |
-| Criar/editar usuários         | Sim   | Não     | Não                |
-| Editar dados da clínica       | Sim   | Não     | Não                |
-| Ver leads                     | Todos | Todos   | Apenas os próprios |
-| Criar e editar leads          | Sim   | Sim     | Apenas os próprios |
-| Atribuir responsável          | Sim   | Sim     | Não                |
-| Enviar mensagem manual        | Sim   | Sim     | Apenas os próprios |
-| Configurar WhatsApp           | Sim   | Não     | Não                |
+| Capacidade                    | Admin | Gerente             | SDR                |
+| ----------------------------- | ----- | ------------------- | ------------------ |
+| Ver dashboard e configurações | Sim   | Sim                 | Sim                |
+| Listar equipe                 | Sim   | Sim                 | Não                |
+| Gerenciar usuários            | Todos | Criar/desativar SDR | Não                |
+| Editar dados da clínica       | Sim   | Não                 | Não                |
+| Ver leads                     | Todos | Todos               | Apenas os próprios |
+| Criar e editar leads          | Sim   | Sim                 | Apenas os próprios |
+| Atribuir responsável          | Sim   | Sim                 | Não                |
+| Enviar mensagem manual        | Sim   | Sim                 | Apenas os próprios |
+| Configurar WhatsApp           | Sim   | Não                 | Não                |
 
 A restrição da SDR é aplicada no serviço de leads: listagem, detalhe, leitura e envio consultam o responsável antes de retornar dados. Tentativas de acessar lead de outra SDR retornam 404 para não revelar a existência do registro.
 

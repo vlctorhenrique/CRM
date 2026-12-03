@@ -1,7 +1,8 @@
 import { ROLE_LABELS, USER_STATUS_LABELS, WEEKDAY_LABELS } from '@crm/shared'
-import { Bot, CalendarClock, LockKeyhole, RefreshCw, ShieldCheck, Users } from 'lucide-react'
+import { Bot, CalendarClock, LockKeyhole, RefreshCw, ShieldCheck } from 'lucide-react'
 import { redirect } from 'next/navigation'
 import { ChangePasswordForm } from '@/components/auth/change-password-form'
+import { TeamManager } from '@/components/settings/team-manager'
 import { WhatsAppSettingsForm } from '@/components/settings/whatsapp-settings-form'
 import { PageHeader } from '@/components/shell/page-header'
 import { Badge } from '@/components/ui/badge'
@@ -173,73 +174,23 @@ export default async function SettingsPage() {
 
       <WhatsAppSettingsForm accounts={whatsappAccounts} canEdit={session.user.role === 'admin'} />
 
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-5">
-          <div>
+      {canSeeTeam ? (
+        <TeamManager
+          members={team}
+          currentUserId={session.user.id}
+          currentUserRole={session.user.role}
+        />
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="border-b border-line px-6 py-5">
             <div className="flex items-center gap-2">
-              <Users className="size-4 text-brand-600" aria-hidden="true" />
+              <ShieldCheck className="size-4 text-brand-600" aria-hidden="true" />
               <h2 className="text-base font-semibold text-ink">Equipe</h2>
             </div>
             <p className="mt-1 text-sm text-muted">
-              {canSeeTeam
-                ? 'Usuários vinculados a esta clínica.'
-                : 'Seu perfil visualiza apenas os próprios resultados.'}
+              Seu perfil visualiza apenas os próprios resultados.
             </p>
           </div>
-          {canSeeTeam ? <Badge tone="neutral">{team.length} usuário(s)</Badge> : null}
-        </div>
-
-        {canSeeTeam ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead className="bg-surface-muted text-left text-xs uppercase tracking-wide text-muted">
-                <tr>
-                  <th className="px-6 py-3 font-semibold">Usuário</th>
-                  <th className="px-6 py-3 font-semibold">Perfil</th>
-                  <th className="px-6 py-3 font-semibold">Status</th>
-                  <th className="px-6 py-3 font-semibold">Último acesso</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {team.map((member) => (
-                  <tr key={member.id}>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="flex size-9 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-800">
-                          {initials(member.name)}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-ink">{member.name}</p>
-                          <p className="truncate text-xs text-muted">{member.email}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <Badge tone={member.role === 'admin' ? 'brand' : 'neutral'}>
-                        {ROLE_LABELS[member.role]}
-                      </Badge>
-                    </td>
-                    <td className="px-6 py-4">
-                      <Badge tone={member.status === 'active' ? 'success' : 'danger'}>
-                        {USER_STATUS_LABELS[member.status]}
-                      </Badge>
-                    </td>
-                    <td className="px-6 py-4 text-muted">
-                      {member.lastLoginAt ? formatDateTime(member.lastLoginAt) : 'Nunca acessou'}
-                    </td>
-                  </tr>
-                ))}
-                {team.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="px-6 py-10 text-center text-sm text-muted">
-                      Nenhum usuário disponível para exibição.
-                    </td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
-        ) : (
           <div className="px-6 py-10 text-center">
             <p className="text-sm font-medium text-ink-soft">
               Acesso restrito ao seu próprio resultado
@@ -249,8 +200,8 @@ export default async function SettingsPage() {
               outras SDRs. Administradores e gerentes acessam a equipe conforme permissão.
             </p>
           </div>
-        )}
-      </Card>
+        </Card>
+      )}
 
       <div className="grid gap-5 md:grid-cols-2">
         {[
