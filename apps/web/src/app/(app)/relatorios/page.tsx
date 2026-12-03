@@ -2,8 +2,8 @@ import { PageHeader } from '@/components/shell/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { getHealth, getPilotReport, getReports } from '@/lib/api'
+import { Input, inputClasses } from '@/components/ui/input'
+import { getHealth, getPilotReport, getReports, getWhatsAppAccounts } from '@/lib/api'
 
 export const metadata = {
   title: 'Relatórios',
@@ -21,14 +21,27 @@ function Metric({ label, value }: { label: string; value: string | number }) {
 export default async function ReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string }>
+  searchParams: Promise<{
+    from?: string
+    to?: string
+    whatsappAccountId?: string
+    productLine?: string
+    agency?: string
+  }>
 }) {
   const filters = await searchParams
-  const [summary, health, pilot] = await Promise.all([
+  const [summary, health, pilot, accounts] = await Promise.all([
     getReports(filters),
     getHealth(),
     getPilotReport(filters),
+    getWhatsAppAccounts(),
   ])
+  const productLines = [
+    ...new Set(accounts.map((account) => account.productLine).filter((value) => value !== null)),
+  ]
+  const agencies = [
+    ...new Set(accounts.map((account) => account.agency).filter((value) => value !== null)),
+  ]
 
   return (
     <div className="space-y-6">
@@ -51,6 +64,60 @@ export default async function ReportsPage({
             <label className="space-y-1.5" htmlFor="reports-to">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted">Até</span>
               <Input id="reports-to" name="to" type="date" defaultValue={filters.to ?? ''} />
+            </label>
+            <label className="space-y-1.5" htmlFor="reports-account">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted">
+                Número
+              </span>
+              <select
+                id="reports-account"
+                name="whatsappAccountId"
+                defaultValue={filters.whatsappAccountId ?? ''}
+                className={`${inputClasses} min-w-56`}
+              >
+                <option value="">Todos os números</option>
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.label} · {account.displayPhoneNumber}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1.5" htmlFor="reports-product-line">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted">
+                Linha de produto
+              </span>
+              <select
+                id="reports-product-line"
+                name="productLine"
+                defaultValue={filters.productLine ?? ''}
+                className={`${inputClasses} min-w-44`}
+              >
+                <option value="">Todas</option>
+                {productLines.map((line) => (
+                  <option key={line} value={line}>
+                    {line}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1.5" htmlFor="reports-agency">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted">
+                Agência
+              </span>
+              <select
+                id="reports-agency"
+                name="agency"
+                defaultValue={filters.agency ?? ''}
+                className={`${inputClasses} min-w-44`}
+              >
+                <option value="">Todas</option>
+                {agencies.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
             </label>
             <Button type="submit" variant="secondary">
               Aplicar

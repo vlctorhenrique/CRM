@@ -6,6 +6,7 @@ import { listConversations } from './conversations.service.js'
 
 const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
+  whatsappAccountId: z.uuid().optional(),
 })
 
 export async function registerConversationRoutes(app: FastifyInstance): Promise<void> {
@@ -20,8 +21,8 @@ export async function registerConversationRoutes(app: FastifyInstance): Promise<
     },
     async (request, reply) => {
       const auth = getAuthContext(request)
-      const { limit } = parseInput(listQuerySchema, request.query)
-      const result = await listConversations(app.db, auth.user, auth.tenant.id, limit)
+      const filters = parseInput(listQuerySchema, request.query)
+      const result = await listConversations(app.db, auth.user, auth.tenant.id, filters)
       return reply.send(result)
     },
   )

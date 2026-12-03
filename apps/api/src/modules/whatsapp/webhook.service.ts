@@ -556,12 +556,7 @@ async function processInboundMessage(
   const [claimedConversation] = await db
     .update(conversations)
     .set({ initialMessageSentAt: now, updatedAt: now })
-    .where(
-      and(
-        eq(conversations.id, conversation.id),
-        isNull(conversations.initialMessageSentAt),
-      ),
-    )
+    .where(and(eq(conversations.id, conversation.id), isNull(conversations.initialMessageSentAt)))
     .returning({ id: conversations.id })
 
   if (!claimedConversation) {
@@ -743,7 +738,12 @@ export async function processWebhookPayload(
         }
 
         if (!account) {
-          await finishEvent(db, eventKey, 'ignored', 'Número do WhatsApp não configurado ou inativo.')
+          await finishEvent(
+            db,
+            eventKey,
+            'ignored',
+            'Número do WhatsApp não configurado ou inativo.',
+          )
           ignored += 1
           continue
         }
@@ -780,7 +780,12 @@ export async function processWebhookPayload(
         }
 
         if (!account) {
-          await finishEvent(db, eventKey, 'ignored', 'Número do WhatsApp não configurado ou inativo.')
+          await finishEvent(
+            db,
+            eventKey,
+            'ignored',
+            'Número do WhatsApp não configurado ou inativo.',
+          )
           ignored += 1
           continue
         }

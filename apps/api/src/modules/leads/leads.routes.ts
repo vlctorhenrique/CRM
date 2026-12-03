@@ -29,6 +29,7 @@ const listQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   status: z.enum(LEAD_STATUSES).optional(),
   assignment: z.enum(['all', 'mine', 'unassigned']).default('all'),
+  whatsappAccountId: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 })

@@ -31,9 +31,7 @@ export function resolveAccessToken(
 ): string {
   if (account.accessTokenEncrypted) {
     if (!config.whatsappCredentialsKey) {
-      throw new Error(
-        'WHATSAPP_CREDENTIALS_KEY não configurada para decifrar o token do número.',
-      )
+      throw new Error('WHATSAPP_CREDENTIALS_KEY não configurada para decifrar o token do número.')
     }
 
     return decryptSecret(account.accessTokenEncrypted, config.whatsappCredentialsKey)

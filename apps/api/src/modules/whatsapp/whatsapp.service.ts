@@ -391,15 +391,7 @@ export async function updateWhatsAppAccount(
     throw notFound('Número de WhatsApp não configurado para esta clínica.')
   }
 
-  return updateWhatsAppAccountById(
-    db,
-    config,
-    tenantId,
-    actorUserId,
-    account.id,
-    input,
-    metadata,
-  )
+  return updateWhatsAppAccountById(db, config, tenantId, actorUserId, account.id, input, metadata)
 }
 
 export async function deactivateWhatsAppAccount(
@@ -427,9 +419,7 @@ export async function deactivateWhatsAppAccount(
   const [activeRow] = await db
     .select({ total: count() })
     .from(whatsappAccounts)
-    .where(
-      and(eq(whatsappAccounts.tenantId, tenantId), eq(whatsappAccounts.isActive, true)),
-    )
+    .where(and(eq(whatsappAccounts.tenantId, tenantId), eq(whatsappAccounts.isActive, true)))
 
   if (Number(activeRow?.total ?? 0) <= 1) {
     throw new AppError(

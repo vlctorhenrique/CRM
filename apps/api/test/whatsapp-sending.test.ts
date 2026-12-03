@@ -16,8 +16,8 @@ import {
   seedTenant,
   seedUser,
   seedWhatsAppAccount,
-  testConfig,
   type TestContext,
+  testConfig,
 } from './helpers.js'
 
 describe('envio pelo número correto', () => {

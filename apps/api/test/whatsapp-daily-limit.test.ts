@@ -2,12 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { TenantRecord, UserRecord } from '../src/db/schema/index.js'
-import {
-  cadenceTasks,
-  conversations,
-  messages,
-  tenants,
-} from '../src/db/schema/index.js'
+import { cadenceTasks, conversations, messages, tenants } from '../src/db/schema/index.js'
 import { processCadenceDueTasks } from '../src/modules/cadences/cadence.worker.js'
 import {
   createTestContext,
@@ -15,8 +10,8 @@ import {
   seedTenant,
   seedUser,
   seedWhatsAppAccount,
-  testConfig,
   type TestContext,
+  testConfig,
 } from './helpers.js'
 
 describe('limite diário por número', () => {

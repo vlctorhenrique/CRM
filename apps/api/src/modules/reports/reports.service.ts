@@ -1,5 +1,5 @@
 import type { AuthUser, ListReportsQuery, PilotReport, ReportsSummary } from '@crm/shared'
-import { and, count, eq, gte, lt } from 'drizzle-orm'
+import { and, count, eq, gte, lt, type SQL } from 'drizzle-orm'
 import type { AppDatabase } from '../../db/client.js'
 import {
   appointments,
@@ -7,6 +7,7 @@ import {
   cadenceTasks,
   leads,
   messages,
+  whatsappAccounts,
 } from '../../db/schema/index.js'
 
 interface ReportContext {
@@ -25,6 +26,20 @@ function ownerFilter(context: ReportContext, filters: ListReportsQuery): string 
   return context.user.role === 'sdr' ? context.user.id : filters.ownerUserId
 }
 
+function accountConditions(filters: ListReportsQuery): SQL[] {
+  const conditions: SQL[] = []
+  if (filters.whatsappAccountId) {
+    conditions.push(eq(whatsappAccounts.id, filters.whatsappAccountId))
+  }
+  if (filters.productLine) {
+    conditions.push(eq(whatsappAccounts.productLine, filters.productLine))
+  }
+  if (filters.agency) {
+    conditions.push(eq(whatsappAccounts.agency, filters.agency))
+  }
+  return conditions
+}
+
 export async function getReportsSummary(
   db: AppDatabase,
   context: ReportContext,
@@ -40,10 +55,12 @@ export async function getReportsSummary(
     lt(leads.createdAt, to),
   ]
   if (owner) leadConditions.push(eq(leads.ownerUserId, owner))
+  leadConditions.push(...accountConditions(filters))
 
   const leadRows = await db
     .select({ status: leads.status, total: count() })
     .from(leads)
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(and(...leadConditions))
     .groupBy(leads.status)
 
@@ -56,10 +73,13 @@ export async function getReportsSummary(
     lt(appointments.scheduledAt, to),
   ]
   if (owner) appointmentConditions.push(eq(appointments.ownerUserId, owner))
+  appointmentConditions.push(...accountConditions(filters))
 
   const appointmentRows = await db
     .select({ status: appointments.status, total: count() })
     .from(appointments)
+    .leftJoin(leads, eq(appointments.leadId, leads.id))
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(and(...appointmentConditions))
     .groupBy(appointments.status)
   const appointmentCounts = new Map(appointmentRows.map((row) => [row.status, Number(row.total)]))
@@ -68,11 +88,14 @@ export async function getReportsSummary(
   const enrollmentRows = await db
     .select({ status: cadenceEnrollments.status, total: count() })
     .from(cadenceEnrollments)
+    .leftJoin(leads, eq(cadenceEnrollments.leadId, leads.id))
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(
       and(
         eq(cadenceEnrollments.tenantId, tenantId),
         gte(cadenceEnrollments.createdAt, from),
         lt(cadenceEnrollments.createdAt, to),
+        ...accountConditions(filters),
       ),
     )
     .groupBy(cadenceEnrollments.status)
@@ -81,11 +104,14 @@ export async function getReportsSummary(
   const taskRows = await db
     .select({ status: cadenceTasks.status, total: count() })
     .from(cadenceTasks)
+    .leftJoin(leads, eq(cadenceTasks.leadId, leads.id))
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(
       and(
         eq(cadenceTasks.tenantId, tenantId),
         gte(cadenceTasks.scheduledAt, from),
         lt(cadenceTasks.scheduledAt, to),
+        ...accountConditions(filters),
       ),
     )
     .groupBy(cadenceTasks.status)
@@ -97,11 +123,13 @@ export async function getReportsSummary(
     lt(messages.createdAt, to),
   ]
   if (owner) messageConditions.push(eq(leads.ownerUserId, owner))
+  messageConditions.push(...accountConditions(filters))
 
   const messageRows = await db
     .select({ direction: messages.direction, status: messages.status, total: count() })
     .from(messages)
     .innerJoin(leads, eq(messages.leadId, leads.id))
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(and(...messageConditions))
     .groupBy(messages.direction, messages.status)
 
@@ -162,6 +190,7 @@ export async function getPilotReport(
     lt(leads.createdAt, to),
   ]
   if (owner) leadConditions.push(eq(leads.ownerUserId, owner))
+  leadConditions.push(...accountConditions(filters))
 
   const leadRows = await db
     .select({
@@ -174,6 +203,7 @@ export async function getPilotReport(
       previousTreatment: leads.previousTreatment,
     })
     .from(leads)
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(and(...leadConditions))
 
   const leadTotal = leadRows.length
@@ -190,6 +220,7 @@ export async function getPilotReport(
     .select({ leadId: messages.leadId, createdAt: messages.createdAt })
     .from(messages)
     .innerJoin(leads, eq(messages.leadId, leads.id))
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(
       and(
         eq(messages.tenantId, tenantId),
@@ -197,6 +228,7 @@ export async function getPilotReport(
         gte(messages.createdAt, from),
         lt(messages.createdAt, to),
         ...(owner ? [eq(leads.ownerUserId, owner)] : []),
+        ...accountConditions(filters),
       ),
     )
     .orderBy(messages.createdAt)
@@ -227,9 +259,12 @@ export async function getPilotReport(
     lt(appointments.scheduledAt, to),
   ]
   if (owner) appointmentConditions.push(eq(appointments.ownerUserId, owner))
+  appointmentConditions.push(...accountConditions(filters))
   const [appointmentRow] = await db
     .select({ total: count() })
     .from(appointments)
+    .leftJoin(leads, eq(appointments.leadId, leads.id))
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(and(...appointmentConditions))
 
   const enrollmentRows = await db
@@ -239,11 +274,14 @@ export async function getPilotReport(
       startedAt: cadenceEnrollments.startedAt,
     })
     .from(cadenceEnrollments)
+    .leftJoin(leads, eq(cadenceEnrollments.leadId, leads.id))
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(
       and(
         eq(cadenceEnrollments.tenantId, tenantId),
         gte(cadenceEnrollments.createdAt, from),
         lt(cadenceEnrollments.createdAt, to),
+        ...accountConditions(filters),
       ),
     )
 
@@ -260,6 +298,7 @@ export async function getPilotReport(
     .select({ leadId: messages.leadId, createdAt: messages.createdAt })
     .from(messages)
     .innerJoin(leads, eq(messages.leadId, leads.id))
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(
       and(
         eq(messages.tenantId, tenantId),
@@ -267,6 +306,7 @@ export async function getPilotReport(
         gte(messages.createdAt, from),
         lt(messages.createdAt, to),
         ...(owner ? [eq(leads.ownerUserId, owner)] : []),
+        ...accountConditions(filters),
       ),
     )
 
@@ -282,6 +322,7 @@ export async function getPilotReport(
     .select({ total: count() })
     .from(messages)
     .innerJoin(leads, eq(messages.leadId, leads.id))
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(
       and(
         eq(messages.tenantId, tenantId),
@@ -289,6 +330,7 @@ export async function getPilotReport(
         gte(messages.createdAt, from),
         lt(messages.createdAt, to),
         ...(owner ? [eq(leads.ownerUserId, owner)] : []),
+        ...accountConditions(filters),
       ),
     )
 
@@ -324,11 +366,14 @@ export async function getCadenceReport(
   const enrollments = await db
     .select({ cadenceId: cadenceEnrollments.cadenceId, total: count() })
     .from(cadenceEnrollments)
+    .leftJoin(leads, eq(cadenceEnrollments.leadId, leads.id))
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(
       and(
         eq(cadenceEnrollments.tenantId, tenantId),
         gte(cadenceEnrollments.createdAt, from),
         lt(cadenceEnrollments.createdAt, to),
+        ...accountConditions(filters),
       ),
     )
     .groupBy(cadenceEnrollments.cadenceId)
@@ -340,11 +385,14 @@ export async function getCadenceReport(
       total: count(),
     })
     .from(cadenceTasks)
+    .leftJoin(leads, eq(cadenceTasks.leadId, leads.id))
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(
       and(
         eq(cadenceTasks.tenantId, tenantId),
         gte(cadenceTasks.scheduledAt, from),
         lt(cadenceTasks.scheduledAt, to),
+        ...accountConditions(filters),
       ),
     )
     .groupBy(cadenceTasks.cadenceId, cadenceTasks.status)
@@ -381,10 +429,13 @@ export async function getAppointmentReport(
     lt(appointments.scheduledAt, to),
   ]
   if (owner) conditions.push(eq(appointments.ownerUserId, owner))
+  conditions.push(...accountConditions(filters))
 
   const rows = await db
     .select({ status: appointments.status, total: count() })
     .from(appointments)
+    .leftJoin(leads, eq(appointments.leadId, leads.id))
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(and(...conditions))
     .groupBy(appointments.status)
 

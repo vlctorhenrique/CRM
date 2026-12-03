@@ -14,8 +14,8 @@ import {
   tenants,
   whatsappAccounts,
 } from '../../db/schema/index.js'
-import { countSentTodayByAccount } from '../whatsapp/whatsapp.service.js'
 import { sendWhatsAppText } from '../whatsapp/whatsapp.client.js'
+import { countSentTodayByAccount } from '../whatsapp/whatsapp.service.js'
 import {
   formatZonedDateKey,
   getZonedDateParts,

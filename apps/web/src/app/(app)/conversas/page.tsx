@@ -2,16 +2,28 @@ import { MessageSquare, UserRound } from 'lucide-react'
 import Link from 'next/link'
 import { PageHeader } from '@/components/shell/page-header'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { getConversations } from '@/lib/api'
+import { inputClasses } from '@/components/ui/input'
+import { getConversations, getWhatsAppAccounts } from '@/lib/api'
 import { formatDateTime, initials } from '@/lib/utils'
 
 export const metadata = {
   title: 'Conversas',
 }
 
-export default async function ConversationsPage() {
-  const conversations = await getConversations(50)
+export default async function ConversationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ whatsappAccountId?: string }>
+}) {
+  const params = await searchParams
+  const whatsappAccountId =
+    typeof params.whatsappAccountId === 'string' ? params.whatsappAccountId : undefined
+  const [conversations, accounts] = await Promise.all([
+    getConversations({ limit: 50, whatsappAccountId }),
+    getWhatsAppAccounts(),
+  ])
   const unread = conversations.items.reduce((total, item) => total + item.unreadCount, 0)
 
   return (
@@ -30,6 +42,30 @@ export default async function ConversationsPage() {
       />
 
       <Card>
+        <form method="GET" className="flex flex-wrap items-center gap-2 border-b border-line p-4">
+          <select
+            name="whatsappAccountId"
+            defaultValue={whatsappAccountId ?? ''}
+            className={`${inputClasses} min-w-56`}
+            aria-label="Filtrar por número de WhatsApp"
+          >
+            <option value="">Todos os números</option>
+            {accounts.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.label} · {account.displayPhoneNumber}
+              </option>
+            ))}
+          </select>
+          <Button type="submit" variant="secondary" size="sm">
+            Filtrar
+          </Button>
+          {whatsappAccountId ? (
+            <Link href="/conversas" className="text-sm font-medium text-muted hover:text-brand-700">
+              Limpar
+            </Link>
+          ) : null}
+        </form>
+
         {conversations.items.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
             <div className="flex size-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
@@ -79,6 +115,9 @@ export default async function ConversationsPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+                  {conversation.whatsappAccountLabel ? (
+                    <Badge tone="neutral">{conversation.whatsappAccountLabel}</Badge>
+                  ) : null}
                   <span className="flex items-center gap-1.5 text-xs text-muted">
                     <UserRound className="size-3.5" aria-hidden="true" />
                     {conversation.assignedUserName ?? 'Não atribuído'}

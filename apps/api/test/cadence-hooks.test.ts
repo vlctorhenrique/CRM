@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { TenantRecord, UserRecord } from '../src/db/schema/index.js'
-import { cadenceEnrollments, cadenceTasks } from '../src/db/schema/index.js'
+import { cadenceEnrollments, cadenceTasks, conversations } from '../src/db/schema/index.js'
 import {
   createTestContext,
   loginAs,
@@ -59,6 +59,7 @@ describe('hooks de cadência no webhook', () => {
   let admin: UserRecord
   let cookie: string
   let cadenceId: string
+  let accountId: string
 
   const createLeadAndEnroll = async (name: string, phone: string) => {
     const created = await context.app.inject({
@@ -68,6 +69,12 @@ describe('hooks de cadência no webhook', () => {
       payload: { name, phone, ownerUserId: admin.id },
     })
     const leadId = created.json().lead.id as string
+    await context.db.insert(conversations).values({
+      id: randomUUID(),
+      tenantId: tenant.id,
+      leadId,
+      whatsappAccountId: accountId,
+    })
     await context.app.inject({
       method: 'POST',
       url: `/v1/leads/${leadId}/consent`,
@@ -88,10 +95,11 @@ describe('hooks de cadência no webhook', () => {
     context = await createTestContext()
     tenant = await seedTenant(context.db, { slug: 'cadence-hooks' })
     admin = await seedUser(context.db, { tenantId: tenant.id, role: 'admin' })
-    await seedWhatsAppAccount(context.db, {
+    const account = await seedWhatsAppAccount(context.db, {
       tenantId: tenant.id,
       phoneNumberId: PHONE_NUMBER_ID,
     })
+    accountId = account.id
     cookie = (await loginAs(context.app, admin.email)).cookie
 
     const template = await context.app.inject({

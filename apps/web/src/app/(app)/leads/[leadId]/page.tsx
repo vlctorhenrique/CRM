@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { getAiInsights, getLeadDetails, getSession, getTeamMembers } from '@/lib/api'
 import { leadStatusTone } from '@/lib/presentation'
+import { formatDateTime } from '@/lib/utils'
 
 const AI_CLASSIFICATION_LABELS: Record<string, string> = {
   qualification: 'Qualificação',
@@ -29,7 +30,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ lea
   if (!session) return null
   if (!detail) notFound()
 
-  const { lead, conversation, messages, whatsapp } = detail
+  const { lead, conversation, conversations, messages, whatsapp } = detail
   const canAssign = session.user.role === 'admin' || session.user.role === 'manager'
 
   return (
@@ -48,6 +49,14 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ lea
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={leadStatusTone(lead.status)}>{LEAD_STATUS_LABELS[lead.status]}</Badge>
               <span className="text-xs text-muted">{LEAD_SOURCE_LABELS[lead.source]}</span>
+              {lead.firstWhatsappAccountLabel ? (
+                <Badge tone="sand">
+                  Origem: {lead.firstWhatsappAccountLabel}
+                  {lead.firstWhatsappAccountDisplayPhone
+                    ? ` · ${lead.firstWhatsappAccountDisplayPhone}`
+                    : ''}
+                </Badge>
+              ) : null}
               {lead.unreadCount > 0 ? <Badge tone="brand">{lead.unreadCount} nova(s)</Badge> : null}
             </div>
             <h1 className="mt-2 font-display text-2xl font-semibold text-ink sm:text-3xl">
@@ -75,6 +84,36 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ lea
           )}
         </div>
       </div>
+
+      {conversations.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Conversas por número</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2">
+            {conversations.map((item) => (
+              <div key={item.id} className="rounded-xl border border-line bg-surface-muted p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone="neutral">{item.whatsappAccountLabel ?? 'Número removido'}</Badge>
+                  <span className="text-xs text-muted">
+                    {item.whatsappAccountDisplayPhone ?? item.phone}
+                  </span>
+                  {item.id === conversation?.id ? <Badge tone="brand">Mais recente</Badge> : null}
+                  {item.unreadCount > 0 ? (
+                    <Badge tone="brand">{item.unreadCount} nova(s)</Badge>
+                  ) : null}
+                </div>
+                <p className="mt-2 truncate text-sm text-ink-soft">
+                  {item.lastMessagePreview ?? 'Sem mensagens'}
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  {item.lastMessageAt ? formatDateTime(item.lastMessageAt) : 'Sem data'}
+                </p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
 
       {lead.optOutAt ? (
         <div className="flex items-start gap-3 rounded-2xl border border-danger-500/20 bg-danger-50 px-4 py-3 text-sm text-danger-700">

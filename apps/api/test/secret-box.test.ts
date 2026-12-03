@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
+import type { AppConfig } from '../src/config/env.js'
 import { decryptSecret, encryptSecret, last4, parseCredentialsKey } from '../src/lib/secret-box.js'
 import { resolveAccessToken } from '../src/modules/whatsapp/whatsapp.client.js'
-import type { AppConfig } from '../src/config/env.js'
 import { testConfig } from './helpers.js'
 
 const key = randomBytes(32).toString('base64')

@@ -15,7 +15,7 @@ import {
   type SendMessageInput,
   type UpdateLeadInput,
 } from '@crm/shared'
-import { and, count, desc, eq, ilike, inArray, isNull, or } from 'drizzle-orm'
+import { and, count, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { AppConfig } from '../../config/env.js'
 import type { AppDatabase } from '../../db/client.js'
 import { conversations, leads, messages, users, whatsappAccounts } from '../../db/schema/index.js'
@@ -32,6 +32,7 @@ export interface LeadListFilters {
   search?: string | undefined
   status?: LeadStatus | undefined
   assignment?: 'all' | 'mine' | 'unassigned' | undefined
+  whatsappAccountId?: string | undefined
   limit: number
   offset: number
 }
@@ -90,17 +91,27 @@ async function findLeadRow(db: AppDatabase, tenantId: string, leadId: string) {
     .select({
       lead: leads,
       ownerName: users.name,
+      firstWhatsappAccountLabel: whatsappAccounts.label,
+      firstWhatsappAccountDisplayPhone: whatsappAccounts.displayPhoneNumber,
     })
     .from(leads)
     .leftJoin(users, eq(leads.ownerUserId, users.id))
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(and(eq(leads.id, leadId), eq(leads.tenantId, tenantId)))
     .limit(1)
 
   return row ?? null
 }
 
+interface LeadRow {
+  lead: typeof leads.$inferSelect
+  ownerName: string | null
+  firstWhatsappAccountLabel?: string | null
+  firstWhatsappAccountDisplayPhone?: string | null
+}
+
 function toLeadDetail(
-  row: NonNullable<Awaited<ReturnType<typeof findLeadRow>>>,
+  row: LeadRow,
   conversation: { id: string; unreadCount: number } | null,
 ): LeadDetail {
   const lead = row.lead
@@ -130,6 +141,9 @@ function toLeadDetail(
     updatedAt: lead.updatedAt.toISOString(),
     conversationId: conversation?.id ?? null,
     unreadCount: conversation?.unreadCount ?? 0,
+    firstWhatsappAccountId: lead.firstWhatsappAccountId,
+    firstWhatsappAccountLabel: row.firstWhatsappAccountLabel ?? null,
+    firstWhatsappAccountDisplayPhone: row.firstWhatsappAccountDisplayPhone ?? null,
   }
 }
 
@@ -169,16 +183,19 @@ function toConversationView(row: ConversationRow): ConversationView {
     lastInboundAt: toIso(row.lastInboundAt),
     assignedUserId: row.assignedUserId,
     assignedUserName: row.assignedUserName,
+    whatsappAccountId: row.accountId,
+    whatsappAccountLabel: row.accountLabel,
+    whatsappAccountDisplayPhone: row.accountDisplayPhone,
   }
 }
 
-async function findConversationRow(
+async function queryConversationRows(
   db: AppDatabase,
   tenantId: string,
   leadId: string,
   conversationId?: string,
-): Promise<ConversationRow | null> {
-  const [row] = await db
+): Promise<ConversationRow[]> {
+  return db
     .select({
       id: conversations.id,
       leadId: conversations.leadId,
@@ -210,10 +227,17 @@ async function findConversationRow(
         ...(conversationId ? [eq(conversations.id, conversationId)] : []),
       ),
     )
-    .orderBy(desc(conversations.lastMessageAt), desc(conversations.createdAt))
-    .limit(1)
+    .orderBy(sql`${conversations.lastMessageAt} desc nulls last`, desc(conversations.createdAt))
+}
 
-  return row ?? null
+async function findConversationRow(
+  db: AppDatabase,
+  tenantId: string,
+  leadId: string,
+  conversationId?: string,
+): Promise<ConversationRow | null> {
+  const rows = await queryConversationRows(db, tenantId, leadId, conversationId)
+  return rows[0] ?? null
 }
 
 function toMessageView(row: {
@@ -277,6 +301,10 @@ export async function listLeads(
     conditions.push(eq(leads.status, filters.status))
   }
 
+  if (filters.whatsappAccountId) {
+    conditions.push(eq(leads.firstWhatsappAccountId, filters.whatsappAccountId))
+  }
+
   if (filters.search) {
     const pattern = `%${filters.search}%`
     const searchCondition = or(
@@ -299,9 +327,12 @@ export async function listLeads(
     .select({
       lead: leads,
       ownerName: users.name,
+      firstWhatsappAccountLabel: whatsappAccounts.label,
+      firstWhatsappAccountDisplayPhone: whatsappAccounts.displayPhoneNumber,
     })
     .from(leads)
     .leftJoin(users, eq(leads.ownerUserId, users.id))
+    .leftJoin(whatsappAccounts, eq(leads.firstWhatsappAccountId, whatsappAccounts.id))
     .where(where)
     .orderBy(desc(leads.lastContactAt), desc(leads.createdAt))
     .limit(filters.limit)
@@ -336,27 +367,32 @@ export async function listLeads(
     }
   }
 
-  const items: LeadListItem[] = rows.map(({ lead, ownerName }) => {
-    const conversation = conversationMap.get(lead.id)
+  const items: LeadListItem[] = rows.map(
+    ({ lead, ownerName, firstWhatsappAccountLabel, firstWhatsappAccountDisplayPhone }) => {
+      const conversation = conversationMap.get(lead.id)
 
-    return {
-      id: lead.id,
-      name: lead.name,
-      phone: lead.phoneNormalized,
-      status: lead.status,
-      source: lead.source,
-      ownerUserId: lead.ownerUserId,
-      ownerName,
-      interestProcedure: lead.interestProcedure,
-      consentStatus: lead.consentStatus,
-      optOutAt: toIso(lead.optOutAt),
-      lastContactAt: toIso(lead.lastContactAt),
-      createdAt: lead.createdAt.toISOString(),
-      unreadCount: conversation?.unreadCount ?? 0,
-      lastMessagePreview: conversation?.lastMessagePreview ?? null,
-      lastMessageAt: toIso(conversation?.lastMessageAt),
-    }
-  })
+      return {
+        id: lead.id,
+        name: lead.name,
+        phone: lead.phoneNormalized,
+        status: lead.status,
+        source: lead.source,
+        ownerUserId: lead.ownerUserId,
+        ownerName,
+        interestProcedure: lead.interestProcedure,
+        consentStatus: lead.consentStatus,
+        optOutAt: toIso(lead.optOutAt),
+        lastContactAt: toIso(lead.lastContactAt),
+        createdAt: lead.createdAt.toISOString(),
+        unreadCount: conversation?.unreadCount ?? 0,
+        lastMessagePreview: conversation?.lastMessagePreview ?? null,
+        lastMessageAt: toIso(conversation?.lastMessageAt),
+        firstWhatsappAccountId: lead.firstWhatsappAccountId,
+        firstWhatsappAccountLabel,
+        firstWhatsappAccountDisplayPhone,
+      }
+    },
+  )
 
   return { items, total: Number(totalRow?.total ?? 0) }
 }
@@ -374,7 +410,9 @@ export async function getLeadDetails(
     throw notFound('Lead não encontrado.')
   }
 
-  const conversationRow = await findConversationRow(db, tenantId, leadId)
+  const conversationRows = await queryConversationRows(db, tenantId, leadId)
+  const conversationRow = conversationRows[0] ?? null
+  const conversations = conversationRows.map(toConversationView)
   const conversation = conversationRow ? toConversationView(conversationRow) : null
   const messageItems = conversationRow ? await loadMessages(db, tenantId, conversationRow.id) : []
 
@@ -385,6 +423,7 @@ export async function getLeadDetails(
   return {
     lead: toLeadDetail(row, conversationRow),
     conversation,
+    conversations,
     messages: messageItems,
     whatsapp: conversationRow?.accountId
       ? {
@@ -806,12 +845,7 @@ export async function sendLeadMessage(
     )
   }
 
-  const conversationRow = await findConversationRow(
-    db,
-    tenantId,
-    leadId,
-    input.conversationId,
-  )
+  const conversationRow = await findConversationRow(db, tenantId, leadId, input.conversationId)
 
   if (!conversationRow?.accountId) {
     throw new AppError(

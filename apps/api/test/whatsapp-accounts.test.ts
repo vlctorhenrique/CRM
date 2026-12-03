@@ -1,14 +1,14 @@
 import { randomBytes } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { TenantRecord, UserRecord } from '../src/db/schema/index.js'
+import type { TenantRecord } from '../src/db/schema/index.js'
 import {
   createTestContext,
   loginAs,
   seedTenant,
   seedUser,
   seedWhatsAppAccount,
-  testConfig,
   type TestContext,
+  testConfig,
 } from './helpers.js'
 
 const credentialsKey = randomBytes(32).toString('base64')

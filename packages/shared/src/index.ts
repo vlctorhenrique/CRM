@@ -710,6 +710,9 @@ export const listReportsQuerySchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
   ownerUserId: z.uuid().optional(),
+  whatsappAccountId: z.uuid().optional(),
+  productLine: z.string().trim().min(1).max(80).optional(),
+  agency: z.string().trim().min(1).max(80).optional(),
 })
 
 export type ListReportsQuery = z.infer<typeof listReportsQuerySchema>
@@ -730,6 +733,9 @@ export interface LeadListItem {
   unreadCount: number
   lastMessagePreview: string | null
   lastMessageAt: string | null
+  firstWhatsappAccountId: string | null
+  firstWhatsappAccountLabel: string | null
+  firstWhatsappAccountDisplayPhone: string | null
 }
 
 export interface LeadListResponse {
@@ -762,6 +768,9 @@ export interface LeadDetail {
   updatedAt: string
   conversationId: string | null
   unreadCount: number
+  firstWhatsappAccountId: string | null
+  firstWhatsappAccountLabel: string | null
+  firstWhatsappAccountDisplayPhone: string | null
 }
 
 export interface ConversationView {
@@ -778,6 +787,9 @@ export interface ConversationView {
   lastInboundAt: string | null
   assignedUserId: string | null
   assignedUserName: string | null
+  whatsappAccountId: string | null
+  whatsappAccountLabel: string | null
+  whatsappAccountDisplayPhone: string | null
 }
 
 export interface ConversationListResponse {
@@ -801,6 +813,7 @@ export interface MessageView {
 export interface LeadDetailResponse {
   lead: LeadDetail
   conversation: ConversationView | null
+  conversations: ConversationView[]
   messages: MessageView[]
   whatsapp: {
     displayPhoneNumber: string

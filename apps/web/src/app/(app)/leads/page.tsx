@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input, inputClasses } from '@/components/ui/input'
-import { getLeads, getSession, getTeamMembers } from '@/lib/api'
+import { getLeads, getSession, getTeamMembers, getWhatsAppAccounts } from '@/lib/api'
 import { isLeadStatus, leadStatusTone } from '@/lib/presentation'
 import { cn, formatDateTime, initials } from '@/lib/utils'
 
@@ -40,6 +40,9 @@ function LeadRow({ lead }: { lead: LeadListItem }) {
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={leadStatusTone(lead.status)}>{LEAD_STATUS_LABELS[lead.status]}</Badge>
         <span className="text-xs text-muted">{LEAD_SOURCE_LABELS[lead.source]}</span>
+        {lead.firstWhatsappAccountLabel ? (
+          <Badge tone="neutral">{lead.firstWhatsappAccountLabel}</Badge>
+        ) : null}
       </div>
 
       <div className="min-w-0">
@@ -69,7 +72,13 @@ function LeadRow({ lead }: { lead: LeadListItem }) {
 export default async function LeadsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ search?: string; status?: string; assignment?: string; view?: string }>
+  searchParams: Promise<{
+    search?: string
+    status?: string
+    assignment?: string
+    view?: string
+    whatsappAccountId?: string
+  }>
 }) {
   const params = await searchParams
   const search = typeof params.search === 'string' ? params.search.trim() : ''
@@ -79,22 +88,35 @@ export default async function LeadsPage({
     params.assignment === 'mine' || params.assignment === 'unassigned'
       ? params.assignment
       : undefined
-  const [session, leads, team] = await Promise.all([
+  const whatsappAccountId =
+    typeof params.whatsappAccountId === 'string' ? params.whatsappAccountId : undefined
+  const [session, leads, team, accounts] = await Promise.all([
     getSession(),
-    getLeads({ search: search || undefined, status, assignment }),
+    getLeads({
+      search: search || undefined,
+      status,
+      assignment,
+      whatsappAccountId,
+    }),
     getTeamMembers(),
+    getWhatsAppAccounts(),
   ])
 
   if (!session) return null
 
   const canAssign = session.user.role === 'admin' || session.user.role === 'manager'
-  const hasFilters = search.length > 0 || status !== undefined || assignment !== undefined
+  const hasFilters =
+    search.length > 0 ||
+    status !== undefined ||
+    assignment !== undefined ||
+    whatsappAccountId !== undefined
 
   function hrefFor(nextView: 'list' | 'kanban'): string {
     const query = new URLSearchParams()
     if (search) query.set('search', search)
     if (status) query.set('status', status)
     if (assignment) query.set('assignment', assignment)
+    if (whatsappAccountId) query.set('whatsappAccountId', whatsappAccountId)
     query.set('view', nextView)
     return `/leads?${query.toString()}`
   }
@@ -179,6 +201,19 @@ export default async function LeadsPage({
               <option value="all">Todas as atribuições</option>
               <option value="mine">Meus leads</option>
               <option value="unassigned">Fila de não atribuídos</option>
+            </select>
+            <select
+              name="whatsappAccountId"
+              defaultValue={whatsappAccountId ?? ''}
+              className={`${inputClasses} min-w-48`}
+              aria-label="Filtrar por número de WhatsApp"
+            >
+              <option value="">Todos os números</option>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.label} · {account.displayPhoneNumber}
+                </option>
+              ))}
             </select>
             <Button type="submit" variant="secondary" size="sm">
               Filtrar

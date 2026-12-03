@@ -122,14 +122,7 @@ export function getZonedDayBounds(
   const parts = getZonedDateParts(date, timeZone)
   const start = zonedDateTimeToUtc(parts.year, parts.month, parts.day, 0, 0, timeZone)
   const nextParts = getZonedDateParts(new Date(start.getTime() + DAY_MS), timeZone)
-  const end = zonedDateTimeToUtc(
-    nextParts.year,
-    nextParts.month,
-    nextParts.day,
-    0,
-    0,
-    timeZone,
-  )
+  const end = zonedDateTimeToUtc(nextParts.year, nextParts.month, nextParts.day, 0, 0, timeZone)
 
   return { start, end }
 }

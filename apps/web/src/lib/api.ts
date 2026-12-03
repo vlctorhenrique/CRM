@@ -83,6 +83,7 @@ export async function getLeads(params: {
   search?: string | undefined
   status?: LeadStatus | undefined
   assignment?: 'all' | 'mine' | 'unassigned' | undefined
+  whatsappAccountId?: string | undefined
   limit?: number | undefined
 }): Promise<LeadListResponse> {
   const query = new URLSearchParams()
@@ -90,6 +91,7 @@ export async function getLeads(params: {
   if (params.search) query.set('search', params.search)
   if (params.status) query.set('status', params.status)
   if (params.assignment) query.set('assignment', params.assignment)
+  if (params.whatsappAccountId) query.set('whatsappAccountId', params.whatsappAccountId)
   query.set('limit', String(params.limit ?? 50))
 
   const data = await authorizedGet<LeadListResponse>(`/v1/leads?${query.toString()}`)
@@ -100,8 +102,14 @@ export async function getLeadDetails(leadId: string): Promise<LeadDetailResponse
   return authorizedGet<LeadDetailResponse>(`/v1/leads/${leadId}`)
 }
 
-export async function getConversations(limit = 50): Promise<ConversationListResponse> {
-  const data = await authorizedGet<ConversationListResponse>(`/v1/conversations?limit=${limit}`)
+export async function getConversations(
+  params: { limit?: number | undefined; whatsappAccountId?: string | undefined } = {},
+): Promise<ConversationListResponse> {
+  const query = new URLSearchParams()
+  query.set('limit', String(params.limit ?? 50))
+  if (params.whatsappAccountId) query.set('whatsappAccountId', params.whatsappAccountId)
+
+  const data = await authorizedGet<ConversationListResponse>(`/v1/conversations?${query}`)
   return data ?? { items: [], total: 0 }
 }
 
@@ -164,21 +172,36 @@ export async function getEligibleLeads(): Promise<CadenceEligibleLeadsResponse['
 }
 
 export async function getPilotReport(
-  filters: { from?: string | undefined; to?: string | undefined } = {},
+  filters: {
+    from?: string | undefined
+    to?: string | undefined
+    whatsappAccountId?: string | undefined
+    productLine?: string | undefined
+    agency?: string | undefined
+  } = {},
 ): Promise<PilotReport | null> {
   const query = new URLSearchParams()
   if (filters.from) query.set('from', filters.from)
   if (filters.to) query.set('to', filters.to)
+  if (filters.whatsappAccountId) query.set('whatsappAccountId', filters.whatsappAccountId)
+  if (filters.productLine) query.set('productLine', filters.productLine)
+  if (filters.agency) query.set('agency', filters.agency)
   return authorizedGet<PilotReport>(`/v1/reports/pilot?${query.toString()}`)
 }
 
 export async function getReports(filters: {
   from?: string | undefined
   to?: string | undefined
+  whatsappAccountId?: string | undefined
+  productLine?: string | undefined
+  agency?: string | undefined
 }): Promise<ReportsSummary | null> {
   const query = new URLSearchParams()
   if (filters.from) query.set('from', filters.from)
   if (filters.to) query.set('to', filters.to)
+  if (filters.whatsappAccountId) query.set('whatsappAccountId', filters.whatsappAccountId)
+  if (filters.productLine) query.set('productLine', filters.productLine)
+  if (filters.agency) query.set('agency', filters.agency)
   return authorizedGet<ReportsSummary>(`/v1/reports/summary?${query.toString()}`)
 }
 

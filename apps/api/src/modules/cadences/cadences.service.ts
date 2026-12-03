@@ -436,12 +436,7 @@ async function collectEligibility(
           })
           .from(conversations)
           .leftJoin(whatsappAccounts, eq(conversations.whatsappAccountId, whatsappAccounts.id))
-          .where(
-            and(
-              eq(conversations.tenantId, tenantId),
-              inArray(conversations.leadId, leadIds),
-            ),
-          )
+          .where(and(eq(conversations.tenantId, tenantId), inArray(conversations.leadId, leadIds)))
       : []
   const conversationsByLead = new Map<string, typeof conversationRows>()
 
@@ -453,10 +448,8 @@ async function collectEligibility(
 
   for (const items of conversationsByLead.values()) {
     items.sort((first, second) => {
-      const firstAt =
-        first.lastInboundAt ?? first.lastMessageAt ?? first.createdAt
-      const secondAt =
-        second.lastInboundAt ?? second.lastMessageAt ?? second.createdAt
+      const firstAt = first.lastInboundAt ?? first.lastMessageAt ?? first.createdAt
+      const secondAt = second.lastInboundAt ?? second.lastMessageAt ?? second.createdAt
 
       return secondAt.getTime() - firstAt.getTime()
     })
