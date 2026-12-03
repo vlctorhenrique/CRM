@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import type { AuthUser, CreateUserInput, UpdateUserInput } from '@crm/shared'
-import { and, asc, eq, ne } from 'drizzle-orm'
+import type { AuthUser, CreateUserInput, UpdateUserInput, UserRole } from '@crm/shared'
+import { and, asc, eq, isNull, ne } from 'drizzle-orm'
 import type { AppDatabase } from '../../db/client.js'
-import { users } from '../../db/schema/index.js'
+import { refreshTokens, users } from '../../db/schema/index.js'
 import { recordAudit } from '../../lib/audit.js'
 import { hashPassword } from '../../lib/crypto.js'
 import { AppError, notFound } from '../../lib/errors.js'
@@ -44,9 +44,18 @@ export async function createUser(
   db: AppDatabase,
   tenantId: string,
   actorUserId: string,
+  actorRole: UserRole,
   input: CreateUserInput,
   metadata: AuditMetadata,
 ): Promise<AuthUser> {
+  if (actorRole !== 'admin' && actorRole !== 'manager') {
+    throw new AppError(403, 'FORBIDDEN', 'Você não tem permissão para criar usuários.')
+  }
+
+  if (actorRole === 'manager' && input.role !== 'sdr') {
+    throw new AppError(403, 'FORBIDDEN', 'Gerentes só podem criar usuários SDR.')
+  }
+
   const [existing] = await db
     .select({ id: users.id })
     .from(users)
@@ -113,10 +122,15 @@ export async function updateUser(
   db: AppDatabase,
   tenantId: string,
   actorUserId: string,
+  actorRole: UserRole,
   userId: string,
   input: UpdateUserInput,
   metadata: AuditMetadata,
 ): Promise<AuthUser> {
+  if (actorRole !== 'admin' && actorRole !== 'manager') {
+    throw new AppError(403, 'FORBIDDEN', 'Você não tem permissão para editar usuários.')
+  }
+
   const [target] = await db
     .select()
     .from(users)
@@ -125,6 +139,16 @@ export async function updateUser(
 
   if (!target) {
     throw notFound('Usuário não encontrado.')
+  }
+
+  if (actorRole === 'manager') {
+    if (target.role !== 'sdr') {
+      throw new AppError(403, 'FORBIDDEN', 'Gerentes só podem ativar ou desativar usuários SDR.')
+    }
+
+    if (Object.keys(input).some((field) => field !== 'status')) {
+      throw new AppError(403, 'FORBIDDEN', 'Gerentes só podem ativar ou desativar usuários SDR.')
+    }
   }
 
   if (target.id === actorUserId && input.status === 'disabled') {
@@ -143,6 +167,26 @@ export async function updateUser(
     )
   }
 
+  const removesActiveAdmin =
+    target.role === 'admin' &&
+    target.status === 'active' &&
+    ((input.role !== undefined && input.role !== 'admin') || input.status === 'disabled')
+
+  if (removesActiveAdmin) {
+    const activeAdmins = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.tenantId, tenantId), eq(users.role, 'admin'), eq(users.status, 'active')))
+
+    if (activeAdmins.length <= 1) {
+      throw new AppError(
+        400,
+        'LAST_ADMIN_NOT_ALLOWED',
+        'A clínica precisa manter ao menos um administrador ativo.',
+      )
+    }
+  }
+
   if (input.email && input.email !== target.email) {
     const [conflict] = await db
       .select({ id: users.id })
@@ -157,8 +201,9 @@ export async function updateUser(
     }
   }
 
+  const now = new Date()
   const changes: Partial<typeof users.$inferInsert> = {
-    updatedAt: new Date(),
+    updatedAt: now,
   }
 
   if (input.name !== undefined) {
@@ -195,13 +240,31 @@ export async function updateUser(
     throw notFound('Usuário não encontrado.')
   }
 
+  if (input.status === 'disabled' || input.password !== undefined) {
+    await db
+      .update(refreshTokens)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          eq(refreshTokens.tenantId, tenantId),
+          eq(refreshTokens.userId, updated.id),
+          isNull(refreshTokens.revokedAt),
+        ),
+      )
+  }
+
+  const changedFields = Object.keys(input).filter((field) => field !== 'password')
+
   await recordAudit(db, {
     tenantId,
     actorUserId,
     action: 'user.updated',
     entityType: 'user',
     entityId: updated.id,
-    metadata: { fields: Object.keys(input) },
+    metadata: {
+      fields: changedFields,
+      passwordReset: input.password !== undefined,
+    },
     ip: metadata.ip,
     userAgent: metadata.userAgent,
   })

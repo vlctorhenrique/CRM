@@ -29,7 +29,7 @@ export async function registerUsersRoutes(app: FastifyInstance): Promise<void> {
   app.post(
     '/v1/users',
     {
-      preHandler: app.requireRole(['admin']),
+      preHandler: app.requireRole(['admin', 'manager']),
       schema: {
         tags: ['Usuários'],
         summary: 'Cria um usuário na clínica',
@@ -38,7 +38,7 @@ export async function registerUsersRoutes(app: FastifyInstance): Promise<void> {
     async (request, reply) => {
       const auth = getAuthContext(request)
       const input = parseInput(createUserSchema, request.body)
-      const user = await createUser(app.db, auth.tenant.id, auth.user.id, input, {
+      const user = await createUser(app.db, auth.tenant.id, auth.user.id, auth.user.role, input, {
         ip: request.ip,
         userAgent: request.headers['user-agent'] ?? null,
       })
@@ -49,7 +49,7 @@ export async function registerUsersRoutes(app: FastifyInstance): Promise<void> {
   app.patch(
     '/v1/users/:userId',
     {
-      preHandler: app.requireRole(['admin']),
+      preHandler: app.requireRole(['admin', 'manager']),
       schema: {
         tags: ['Usuários'],
         summary: 'Atualiza um usuário da clínica',
@@ -59,10 +59,18 @@ export async function registerUsersRoutes(app: FastifyInstance): Promise<void> {
       const auth = getAuthContext(request)
       const { userId } = parseInput(userIdParamsSchema, request.params)
       const input = parseInput(updateUserSchema, request.body)
-      const user = await updateUser(app.db, auth.tenant.id, auth.user.id, userId, input, {
-        ip: request.ip,
-        userAgent: request.headers['user-agent'] ?? null,
-      })
+      const user = await updateUser(
+        app.db,
+        auth.tenant.id,
+        auth.user.id,
+        auth.user.role,
+        userId,
+        input,
+        {
+          ip: request.ip,
+          userAgent: request.headers['user-agent'] ?? null,
+        },
+      )
       return reply.send({ user })
     },
   )
