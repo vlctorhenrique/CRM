@@ -14,10 +14,12 @@ import {
   tenants,
   whatsappAccounts,
 } from '../../db/schema/index.js'
+import { countSentTodayByAccount } from '../whatsapp/whatsapp.service.js'
 import { sendWhatsAppText } from '../whatsapp/whatsapp.client.js'
 import {
   formatZonedDateKey,
   getZonedDateParts,
+  getZonedDayBounds,
   isWithinBusinessHours,
   nextAllowedTime,
 } from './business-hours.js'
@@ -288,9 +290,33 @@ export async function processCadenceDueTasks(
       const nextAt = nextAllowedTime(now, tenant.businessHours, tenant.timezone)
       await db
         .update(cadenceTasks)
-        .set({ scheduledAt: nextAt, lockedAt: null, updatedAt: now })
+        .set({ status: 'pending', scheduledAt: nextAt, lockedAt: null, updatedAt: now })
         .where(eq(cadenceTasks.id, locked.id))
       continue
+    }
+
+    if (account.dailySendLimit !== null) {
+      const sentToday = await countSentTodayByAccount(
+        db,
+        locked.tenantId,
+        [account.id],
+        tenant.timezone,
+        now,
+      )
+
+      if ((sentToday.get(account.id) ?? 0) >= account.dailySendLimit) {
+        const day = getZonedDayBounds(now, tenant.timezone)
+        const nextAt = nextAllowedTime(
+          new Date(day.end.getTime() + 1000),
+          tenant.businessHours,
+          tenant.timezone,
+        )
+        await db
+          .update(cadenceTasks)
+          .set({ status: 'pending', scheduledAt: nextAt, lockedAt: null, updatedAt: now })
+          .where(eq(cadenceTasks.id, locked.id))
+        continue
+      }
     }
 
     const parts = getZonedDateParts(locked.scheduledAt, tenant.timezone)
