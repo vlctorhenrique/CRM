@@ -110,6 +110,11 @@ export async function getWhatsAppAccount(): Promise<WhatsAppAccountView | null> 
   return data?.account ?? null
 }
 
+export async function getWhatsAppAccounts(): Promise<WhatsAppAccountView[]> {
+  const data = await authorizedGet<{ accounts: WhatsAppAccountView[] }>('/v1/whatsapp/accounts')
+  return data?.accounts ?? []
+}
+
 export async function getDashboardSummary(): Promise<DashboardSummary | null> {
   return authorizedGet<DashboardSummary>('/v1/dashboard/summary')
 }

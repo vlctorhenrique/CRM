@@ -6,7 +6,7 @@ import { WhatsAppSettingsForm } from '@/components/settings/whatsapp-settings-fo
 import { PageHeader } from '@/components/shell/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
-import { getSession, getTeamMembers, getWhatsAppAccount } from '@/lib/api'
+import { getSession, getTeamMembers, getWhatsAppAccounts } from '@/lib/api'
 import { formatDateTime, initials } from '@/lib/utils'
 
 export const metadata = {
@@ -21,9 +21,9 @@ export default async function SettingsPage() {
   }
 
   const canSeeTeam = session.user.role === 'admin' || session.user.role === 'manager'
-  const [team, whatsapp] = await Promise.all([
+  const [team, whatsappAccounts] = await Promise.all([
     canSeeTeam ? getTeamMembers() : Promise.resolve([]),
-    getWhatsAppAccount(),
+    getWhatsAppAccounts(),
   ])
 
   return (
@@ -171,7 +171,7 @@ export default async function SettingsPage() {
         </div>
       </div>
 
-      <WhatsAppSettingsForm account={whatsapp} canEdit={session.user.role === 'admin'} />
+      <WhatsAppSettingsForm accounts={whatsappAccounts} canEdit={session.user.role === 'admin'} />
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-5">
