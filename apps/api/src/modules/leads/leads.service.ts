@@ -20,6 +20,7 @@ import type { AppConfig } from '../../config/env.js'
 import type { AppDatabase } from '../../db/client.js'
 import { conversations, leads, messages, users, whatsappAccounts } from '../../db/schema/index.js'
 import { recordAudit } from '../../lib/audit.js'
+import { type ConsentEvent, recordConsentEvent } from '../../lib/consent.js'
 import { AppError, forbidden, notFound } from '../../lib/errors.js'
 import { sendWhatsAppText } from '../whatsapp/whatsapp.client.js'
 
@@ -572,11 +573,17 @@ export async function updateLead(
   if (input.consentStatus !== undefined) {
     values.consentStatus = input.consentStatus
     values.consentAt = input.consentStatus === 'unknown' ? null : now
-    values.consentEvidence =
-      input.consentStatus === 'granted'
-        ? 'Consentimento registrado manualmente pela equipe'
-        : row.lead.consentEvidence
+
+    if (input.consentStatus === 'granted') {
+      values.consentEvidence = 'Consentimento registrado manualmente pela equipe'
+    } else if (input.consentStatus === 'revoked') {
+      values.consentEvidence = row.lead.consentEvidence
+    } else {
+      values.consentEvidence = null
+    }
   }
+
+  const isOptOutTransition = input.status === 'opt_out' && !row.lead.optOutAt
 
   if (input.status === 'opt_out') {
     values.optOutAt = row.lead.optOutAt ?? now
@@ -584,10 +591,49 @@ export async function updateLead(
     values.consentAt = row.lead.consentAt ?? now
   }
 
-  await db
-    .update(leads)
-    .set(values)
-    .where(and(eq(leads.id, leadId), eq(leads.tenantId, tenantId)))
+  let consentEvent: ConsentEvent | null = null
+  let consentEventEvidence: string | null = null
+
+  if (isOptOutTransition) {
+    consentEvent = 'revoked_manual'
+    consentEventEvidence = 'Lead marcado como opt-out pela equipe'
+  } else if (input.consentStatus !== undefined && input.consentStatus !== row.lead.consentStatus) {
+    consentEvent =
+      input.consentStatus === 'granted'
+        ? 'granted_manual'
+        : input.consentStatus === 'revoked'
+          ? 'revoked_manual'
+          : 'reset_manual'
+    consentEventEvidence =
+      values.consentEvidence ?? 'Atualização manual de consentimento pela equipe'
+  }
+
+  if (consentEvent) {
+    const event = consentEvent
+
+    await db.transaction(async (tx) => {
+      await tx
+        .update(leads)
+        .set(values)
+        .where(and(eq(leads.id, leadId), eq(leads.tenantId, tenantId)))
+
+      await recordConsentEvent(tx, {
+        tenantId,
+        leadId,
+        event,
+        source: 'manual',
+        evidence: consentEventEvidence,
+        textVersion: values.consentTextVersion ?? row.lead.consentTextVersion,
+        actorUserId: context.user.id,
+        createdAt: now,
+      })
+    })
+  } else {
+    await db
+      .update(leads)
+      .set(values)
+      .where(and(eq(leads.id, leadId), eq(leads.tenantId, tenantId)))
+  }
 
   await recordAudit(db, {
     tenantId,
@@ -727,10 +773,25 @@ export async function recordLeadConsent(
     values.optOutAt = row.lead.optOutAt ?? now
   }
 
-  await db
-    .update(leads)
-    .set(values)
-    .where(and(eq(leads.id, leadId), eq(leads.tenantId, tenantId)))
+  const event: ConsentEvent = input.status === 'granted' ? 'granted_manual' : 'revoked_manual'
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(leads)
+      .set(values)
+      .where(and(eq(leads.id, leadId), eq(leads.tenantId, tenantId)))
+
+    await recordConsentEvent(tx, {
+      tenantId,
+      leadId,
+      event,
+      source: 'manual',
+      evidence: input.evidence,
+      textVersion: input.textVersion,
+      actorUserId: context.user.id,
+      createdAt: now,
+    })
+  })
 
   await recordAudit(db, {
     tenantId,

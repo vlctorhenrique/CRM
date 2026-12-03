@@ -14,6 +14,7 @@ import {
   tenants,
   whatsappAccounts,
 } from '../../db/schema/index.js'
+import { describeEligibilityReason, getCadenceEligibility } from '../../lib/consent.js'
 import { sendWhatsAppText } from '../whatsapp/whatsapp.client.js'
 import { countSentTodayByAccount } from '../whatsapp/whatsapp.service.js'
 import {
@@ -211,8 +212,20 @@ export async function processCadenceDueTasks(
       .where(and(eq(leads.id, locked.leadId), eq(leads.tenantId, locked.tenantId)))
       .limit(1)
 
-    if (lead?.consentStatus !== 'granted' || lead.optOutAt) {
-      await markTaskCancelled(db, locked.id, 'Lead sem consentimento ou com opt-out', now)
+    if (!lead) {
+      await markTaskCancelled(db, locked.id, 'Lead não encontrado', now)
+      await db
+        .update(cadenceEnrollments)
+        .set({ status: 'cancelled', cancelReason: 'Lead inelegível', updatedAt: now })
+        .where(eq(cadenceEnrollments.id, enrollment.id))
+      continue
+    }
+
+    const eligibility = getCadenceEligibility(lead)
+
+    if (!eligibility.eligible) {
+      const reason = describeEligibilityReason(eligibility.reason)
+      await markTaskCancelled(db, locked.id, reason ?? 'Lead sem consentimento ou com opt-out', now)
       await db
         .update(cadenceEnrollments)
         .set({ status: 'cancelled', cancelReason: 'Lead inelegível', updatedAt: now })
