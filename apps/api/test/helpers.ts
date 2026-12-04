@@ -201,9 +201,20 @@ export async function seedWhatsAppAccount(
 }
 
 export async function approveTemplate(db: AppDatabase, templateId: string): Promise<void> {
+  const [current] = await db
+    .select({ metaTemplateName: schema.messageTemplates.metaTemplateName })
+    .from(schema.messageTemplates)
+    .where(eq(schema.messageTemplates.id, templateId))
+    .limit(1)
+
   await db
     .update(schema.messageTemplates)
-    .set({ status: 'approved', updatedAt: new Date() })
+    .set({
+      status: 'approved',
+      metaTemplateName: current?.metaTemplateName ?? `test_template_${templateId.slice(0, 8)}`,
+      metaSyncedAt: new Date(),
+      updatedAt: new Date(),
+    })
     .where(eq(schema.messageTemplates.id, templateId))
 }
 

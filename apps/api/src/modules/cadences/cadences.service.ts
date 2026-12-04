@@ -34,7 +34,10 @@ import { recordAudit } from '../../lib/audit.js'
 import { describeEligibilityReason, getCadenceEligibility } from '../../lib/consent.js'
 import { AppError, notFound } from '../../lib/errors.js'
 import { can } from '../../lib/permissions.js'
-import { assertApprovedTemplates } from '../templates/templates.service.js'
+import {
+  assertApprovedTemplates,
+  assertEnrollmentTemplates,
+} from '../templates/templates.service.js'
 import { nextAllowedTime } from './business-hours.js'
 
 export interface AuditMetadata {
@@ -758,6 +761,12 @@ export async function enrollLead(
   if (steps.length === 0) {
     throw new AppError(409, 'CADENCE_WITHOUT_STEPS', 'A cadência não possui passos.')
   }
+
+  await assertEnrollmentTemplates(
+    db,
+    tenantId,
+    steps.map((step) => step.templateId),
+  )
 
   const targetConversation = await resolveEnrollmentConversation(
     db,

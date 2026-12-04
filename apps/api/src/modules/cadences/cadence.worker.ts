@@ -15,7 +15,7 @@ import {
   whatsappAccounts,
 } from '../../db/schema/index.js'
 import { describeEligibilityReason, getCadenceEligibility } from '../../lib/consent.js'
-import { sendWhatsAppText } from '../whatsapp/whatsapp.client.js'
+import { sendWhatsAppTemplate, sendWhatsAppText } from '../whatsapp/whatsapp.client.js'
 import { countSentTodayByAccount } from '../whatsapp/whatsapp.service.js'
 import {
   formatZonedDateKey,
@@ -24,7 +24,7 @@ import {
   isWithinBusinessHours,
   nextAllowedTime,
 } from './business-hours.js'
-import { renderTemplate, type TemplateValues } from './template-render.js'
+import { extractTemplateVariables, renderTemplate, type TemplateValues } from './template-render.js'
 
 const LOCK_TIMEOUT_MS = 60_000
 const BACKOFF_MINUTES = [5, 15, 60]
@@ -150,6 +150,36 @@ async function failTask(
   return final
 }
 
+async function failTaskPermanently(
+  db: AppDatabase,
+  task: typeof cadenceTasks.$inferSelect,
+  message: string,
+  now: Date,
+  userId: string | null,
+): Promise<void> {
+  await db
+    .update(cadenceTasks)
+    .set({
+      status: 'failed',
+      attempts: task.attempts + 1,
+      error: message.slice(0, 500),
+      lockedAt: null,
+      nextAttemptAt: null,
+      updatedAt: now,
+    })
+    .where(eq(cadenceTasks.id, task.id))
+
+  await notify(
+    db,
+    task.tenantId,
+    userId,
+    'cadence_failed',
+    'Falha na cadência',
+    message,
+    task.enrollmentId,
+  )
+}
+
 export async function processCadenceDueTasks(
   db: AppDatabase,
   config: AppConfig,
@@ -269,7 +299,7 @@ export async function processCadenceDueTasks(
     const conversation = conversationRow?.conversation
     const account = conversationRow?.account
 
-    if (!tenant || !template || !conversation || !account) {
+    if (!tenant || !conversation || !account) {
       if (
         await failTask(
           db,
@@ -281,6 +311,32 @@ export async function processCadenceDueTasks(
       ) {
         result.failed += 1
       }
+      continue
+    }
+
+    if (!template) {
+      await failTaskPermanently(
+        db,
+        locked,
+        'Template não aprovado',
+        now,
+        enrollment.createdByUserId ?? lead.ownerUserId,
+      )
+      result.failed += 1
+      continue
+    }
+
+    const templateName = template.metaTemplateName
+
+    if (template.status !== 'approved' || !templateName) {
+      await failTaskPermanently(
+        db,
+        locked,
+        'Template não aprovado',
+        now,
+        enrollment.createdByUserId ?? lead.ownerUserId,
+      )
+      result.failed += 1
       continue
     }
 
@@ -349,7 +405,25 @@ export async function processCadenceDueTasks(
       continue
     }
 
-    const sent = await sendWhatsAppText(config, account, lead.phoneNormalized, rendered.text)
+    const withinWindow =
+      conversation.lastInboundAt !== null &&
+      conversation.lastInboundAt.getTime() >= now.getTime() - 24 * 60 * 60 * 1000
+    const variableOrder =
+      template.variableOrder.length > 0
+        ? template.variableOrder
+        : template.variables.length > 0
+          ? template.variables
+          : extractTemplateVariables(template.body)
+    const parameters = variableOrder.map(
+      (variable) => values[variable as keyof TemplateValues] ?? '',
+    )
+    const sent = withinWindow
+      ? await sendWhatsAppText(config, account, lead.phoneNormalized, rendered.text)
+      : await sendWhatsAppTemplate(config, account, lead.phoneNormalized, {
+          name: templateName,
+          language: template.metaLanguage,
+          parameters,
+        })
 
     await db.insert(messages).values({
       id: randomUUID(),
@@ -358,7 +432,7 @@ export async function processCadenceDueTasks(
       leadId: lead.id,
       whatsappAccountId: account.id,
       direction: 'outbound',
-      type: 'text',
+      type: withinWindow ? 'text' : 'template',
       status: sent.status === 'sent' ? 'sent' : 'failed',
       providerMessageId: sent.providerMessageId,
       body: rendered.text,
