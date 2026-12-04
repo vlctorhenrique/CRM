@@ -320,7 +320,7 @@ describe('leads, conversas e webhook do WhatsApp', () => {
     expect(send.json().error.code).toBe('LEAD_OPT_OUT')
   })
 
-  it('cadastra lead manual com deduplicação e respeita a visibilidade do SDR', async () => {
+  it('cadastra lead manual com deduplicação e SDR vê todos os leads sem atribuir', async () => {
     const created = await ctx.app.inject({
       method: 'POST',
       url: '/v1/leads',
@@ -359,9 +359,6 @@ describe('leads, conversas e webhook do WhatsApp', () => {
     expect(sdrList.statusCode).toBe(200)
     const visible = sdrList.json().items as Array<{ id: string; ownerUserId: string | null }>
     expect(visible.some((item) => item.id === created.json().lead.id)).toBe(true)
-    expect(visible.every((item) => item.ownerUserId === null || item.ownerUserId === sdr.id)).toBe(
-      true,
-    )
 
     const inboundLead = await ctx.app.inject({
       method: 'GET',
@@ -377,13 +374,24 @@ describe('leads, conversas e webhook do WhatsApp', () => {
       payload: { ownerUserId: admin.id },
     })
 
-    const forbiddenDetail = await ctx.app.inject({
+    expect(visible.some((item) => item.id === otherLeadId)).toBe(true)
+
+    const visibleDetail = await ctx.app.inject({
       method: 'GET',
       url: `/v1/leads/${otherLeadId}`,
       headers: { cookie: sdrCookie },
     })
 
-    expect(forbiddenDetail.statusCode).toBe(404)
+    expect(visibleDetail.statusCode).toBe(200)
+
+    const assignAttempt = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/v1/leads/${otherLeadId}`,
+      headers: { cookie: sdrCookie },
+      payload: { ownerUserId: sdr.id },
+    })
+
+    expect(assignAttempt.statusCode).toBe(403)
 
     const update = await ctx.app.inject({
       method: 'PATCH',

@@ -1,4 +1,4 @@
-import { LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS } from '@crm/shared'
+import { canClient, LEAD_SOURCE_LABELS, LEAD_STATUS_LABELS } from '@crm/shared'
 import { ArrowLeft, CheckCircle2, Phone, ShieldAlert } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -31,7 +31,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ lea
   if (!detail) notFound()
 
   const { lead, conversation, conversations, messages, whatsapp } = detail
-  const canAssign = session.user.role === 'admin' || session.user.role === 'manager'
+  const canAssign = canClient(session.user, 'leads:assign')
 
   return (
     <div className="space-y-6">

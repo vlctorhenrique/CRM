@@ -102,7 +102,7 @@ describe('agendamentos', () => {
     expect(response.json().error.code).toBe('APPOINTMENT_CONFLICT')
   })
 
-  it('respeita visibilidade por responsável', async () => {
+  it('SDR vê todos os agendamentos, mas só cria nos próprios leads', async () => {
     const ownList = await context.app.inject({
       method: 'GET',
       url: '/v1/appointments',
@@ -116,7 +116,7 @@ describe('agendamentos', () => {
       url: '/v1/appointments',
       headers: { cookie: otherCookie },
     })
-    expect(otherList.json().total).toBe(0)
+    expect(otherList.json().total).toBe(1)
 
     const forbidden = await context.app.inject({
       method: 'POST',

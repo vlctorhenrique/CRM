@@ -19,7 +19,7 @@ export async function registerDevRoutes(app: FastifyInstance): Promise<void> {
   app.post(
     '/v1/dev/simulate-inbound',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('dev:simulate'),
       config: {
         rateLimit: {
           max: 120,

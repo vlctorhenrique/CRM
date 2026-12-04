@@ -2,6 +2,7 @@
 
 import {
   type AuthUser,
+  canClient,
   createUserSchema,
   ROLE_LABELS,
   USER_ROLES,
@@ -87,11 +88,11 @@ export function TeamManager({
   currentUserId: string
   currentUserRole: UserRole
 }) {
-  const isAdmin = currentUserRole === 'admin'
-  const canManage = isAdmin || currentUserRole === 'manager'
+  const isAdmin = canClient(currentUserRole, 'users:manage')
+  const canManage = canClient(currentUserRole, 'users:manage_sdr')
   const createRoles = isAdmin ? USER_ROLES : MANAGER_CREATE_ROLES
   const canToggleMember = (member: AuthUser) =>
-    isAdmin || (currentUserRole === 'manager' && member.role === 'sdr')
+    isAdmin || (canClient(currentUserRole, 'users:manage_sdr') && member.role === 'sdr')
   const [members, setMembers] = useState(() => sortMembers(initialMembers))
   const [showCreate, setShowCreate] = useState(false)
   const [createForm, setCreateForm] = useState<CreateFormState>(EMPTY_CREATE_FORM)
@@ -654,7 +655,7 @@ export function TeamManager({
                     </div>
                   </td>
                   <td className="px-6 py-4">
-                    <Badge tone={member.role === 'admin' ? 'brand' : 'neutral'}>
+                    <Badge tone={canClient(member.role, 'users:manage') ? 'brand' : 'neutral'}>
                       {ROLE_LABELS[member.role]}
                     </Badge>
                   </td>

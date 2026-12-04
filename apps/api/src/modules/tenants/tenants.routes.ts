@@ -8,7 +8,7 @@ export async function registerTenantRoutes(app: FastifyInstance): Promise<void> 
   app.get(
     '/v1/tenants/current',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('tenant:view'),
       schema: {
         tags: ['Clínica'],
         summary: 'Retorna a clínica da sessão',
@@ -24,7 +24,7 @@ export async function registerTenantRoutes(app: FastifyInstance): Promise<void> 
   app.patch(
     '/v1/tenants/current',
     {
-      preHandler: app.requireRole(['admin']),
+      preHandler: app.requirePermission('tenant:edit'),
       schema: {
         tags: ['Clínica'],
         summary: 'Atualiza configurações da clínica',

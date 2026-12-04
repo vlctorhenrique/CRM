@@ -13,6 +13,7 @@ import type { AppDatabase } from '../../db/client.js'
 import { appointments, cadenceTasks, leads, notifications, users } from '../../db/schema/index.js'
 import { recordAudit } from '../../lib/audit.js'
 import { AppError, forbidden, notFound } from '../../lib/errors.js'
+import { can } from '../../lib/permissions.js'
 
 export interface AuditMetadata {
   ip: string | null
@@ -36,7 +37,7 @@ function toIso(value: Date | null | undefined): string | null {
 }
 
 function canManage(user: AuthUser): boolean {
-  return user.role === 'admin' || user.role === 'manager'
+  return can(user, 'appointments:manage_all')
 }
 
 async function findAppointmentRow(db: AppDatabase, tenantId: string, appointmentId: string) {
@@ -212,7 +213,7 @@ export async function listAppointments(
 ): Promise<AppointmentListResponse> {
   const conditions = [eq(appointments.tenantId, tenantId)]
 
-  if (context.user.role === 'sdr') {
+  if (!can(context.user, 'leads:view_all')) {
     conditions.push(eq(appointments.ownerUserId, context.user.id))
   }
 
@@ -264,7 +265,10 @@ export async function getAppointment(
 ): Promise<AppointmentView> {
   const row = await findAppointmentRow(db, tenantId, appointmentId)
 
-  if (!row || (!canManage(context.user) && row.appointment.ownerUserId !== context.user.id)) {
+  if (
+    !row ||
+    (!can(context.user, 'leads:view_all') && row.appointment.ownerUserId !== context.user.id)
+  ) {
     throw notFound('Agendamento não encontrado.')
   }
 

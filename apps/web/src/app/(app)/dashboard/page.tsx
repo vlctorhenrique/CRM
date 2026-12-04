@@ -1,4 +1,5 @@
 import {
+  canClient,
   type DashboardSummary,
   LEAD_STATUS_LABELS,
   ROLE_LABELS,
@@ -65,7 +66,7 @@ export default async function DashboardPage() {
     redirect('/login')
   }
 
-  const canSeeTeam = session.user.role === 'admin' || session.user.role === 'manager'
+  const canSeeTeam = canClient(session.user, 'users:view')
   const [summary, recentLeads, whatsapp, health, team] = await Promise.all([
     getDashboardSummary(),
     getLeads({ limit: 5 }),

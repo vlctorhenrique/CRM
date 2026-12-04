@@ -1,6 +1,6 @@
 'use client'
 
-import { type MeResponse, ROLE_LABELS } from '@crm/shared'
+import { canClient, type MeResponse, ROLE_LABELS } from '@crm/shared'
 import {
   BarChart3,
   Bell,
@@ -25,15 +25,20 @@ import { logoutRequest } from '@/lib/client-api'
 import { cn, formatDate, initials } from '@/lib/utils'
 
 const navigation = [
-  { href: '/dashboard', label: 'Visão geral', icon: LayoutDashboard },
-  { href: '/leads', label: 'Leads', icon: Users },
-  { href: '/conversas', label: 'Conversas', icon: MessageSquare },
-  { href: '/cadencias', label: 'Cadências', icon: RefreshCw },
-  { href: '/agenda', label: 'Agenda', icon: CalendarDays },
-  { href: '/relatorios', label: 'Relatórios', icon: BarChart3 },
-  { href: '/notificacoes', label: 'Notificações', icon: Bell },
-  { href: '/configuracoes', label: 'Configurações', icon: Settings },
-]
+  {
+    href: '/dashboard',
+    label: 'Visão geral',
+    icon: LayoutDashboard,
+    permission: 'dashboard:view',
+  },
+  { href: '/leads', label: 'Leads', icon: Users, permission: 'leads:view_all' },
+  { href: '/conversas', label: 'Conversas', icon: MessageSquare, permission: 'conversations:view' },
+  { href: '/cadencias', label: 'Cadências', icon: RefreshCw, permission: 'cadences:view' },
+  { href: '/agenda', label: 'Agenda', icon: CalendarDays, permission: 'appointments:view' },
+  { href: '/relatorios', label: 'Relatórios', icon: BarChart3, permission: 'reports:view' },
+  { href: '/notificacoes', label: 'Notificações', icon: Bell, permission: 'notifications:view' },
+  { href: '/configuracoes', label: 'Configurações', icon: Settings, permission: 'tenant:view' },
+] as const
 
 function activeItem(pathname: string) {
   return navigation.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
@@ -44,6 +49,7 @@ export function AppShell({ session, children }: { session: MeResponse; children:
   const [menuOpen, setMenuOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
   const current = activeItem(pathname)
+  const visibleNavigation = navigation.filter((item) => canClient(session.user, item.permission))
 
   async function handleLogout() {
     setLoggingOut(true)
@@ -86,7 +92,7 @@ export function AppShell({ session, children }: { session: MeResponse; children:
       </div>
 
       <nav className="mt-5 flex-1 space-y-1 overflow-y-auto px-3 scrollbar-thin" aria-label="Menu">
-        {navigation.map((item) => {
+        {visibleNavigation.map((item) => {
           const Icon = item.icon
           const isActive = current?.href === item.href
 

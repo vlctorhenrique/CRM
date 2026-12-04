@@ -13,7 +13,7 @@ export async function registerConversationRoutes(app: FastifyInstance): Promise<
   app.get(
     '/v1/conversations',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('conversations:view'),
       schema: {
         tags: ['Conversas'],
         summary: 'Lista as conversas visíveis para o usuário',

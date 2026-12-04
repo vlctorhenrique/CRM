@@ -2,6 +2,7 @@ import type { AuthUser, DashboardSummary } from '@crm/shared'
 import { and, count, eq, gt, gte } from 'drizzle-orm'
 import type { AppDatabase } from '../../db/client.js'
 import { conversations, leads, messages } from '../../db/schema/index.js'
+import { can } from '../../lib/permissions.js'
 
 const IN_SERVICE_STATUSES: Array<(typeof leads.status.enumValues)[number]> = [
   'first_contact',
@@ -16,7 +17,7 @@ export async function getDashboardSummary(
 ): Promise<DashboardSummary> {
   const leadConditions = [eq(leads.tenantId, tenantId)]
 
-  if (user.role === 'sdr') {
+  if (!can(user, 'leads:view_all')) {
     leadConditions.push(eq(leads.ownerUserId, user.id))
   }
 
@@ -52,8 +53,7 @@ export async function getDashboardSummary(
 
   const conversationConditions = [eq(conversations.tenantId, tenantId)]
 
-  if (user.role === 'sdr') {
-    conversationConditions.push(eq(conversations.leadId, leads.id))
+  if (!can(user, 'leads:view_all')) {
     conversationConditions.push(eq(leads.ownerUserId, user.id))
   }
 
@@ -69,9 +69,14 @@ export async function getDashboardSummary(
     gte(messages.createdAt, new Date(Date.now() - 24 * 60 * 60 * 1000)),
   ]
 
+  if (!can(user, 'leads:view_all')) {
+    messageConditions.push(eq(leads.ownerUserId, user.id))
+  }
+
   const [sentRow] = await db
     .select({ total: count() })
     .from(messages)
+    .innerJoin(leads, eq(messages.leadId, leads.id))
     .where(and(...messageConditions))
 
   return {

@@ -98,15 +98,15 @@ describe('relatórios', () => {
     expect(summary.json().period.from).toBeTypeOf('string')
   })
 
-  it('limita dados do SDR aos próprios leads', async () => {
+  it('mostra ao SDR os mesmos indicadores do tenant', async () => {
     const summary = await context.app.inject({
       method: 'GET',
       url: '/v1/reports/summary',
       headers: { cookie: sdrCookie },
     })
-    expect(summary.json().leads.total).toBe(1)
-    expect(summary.json().appointments.total).toBe(1)
-    expect(summary.json().messaging.inbound).toBe(1)
+    expect(summary.json().leads.total).toBe(2)
+    expect(summary.json().appointments.total).toBe(2)
+    expect(summary.json().messaging.inbound).toBe(2)
   })
 
   it('expõe relatórios de cadências e agendamentos', async () => {
@@ -128,7 +128,7 @@ describe('relatórios', () => {
     expect(appointments.json().items[0].total).toBe(2)
   })
 
-  it('reporta indicadores do piloto com isolamento por responsável', async () => {
+  it('reporta indicadores do piloto com o mesmo escopo para SDR', async () => {
     const adminReport = await context.app.inject({
       method: 'GET',
       url: '/v1/reports/pilot',
@@ -145,7 +145,7 @@ describe('relatórios', () => {
       url: '/v1/reports/pilot',
       headers: { cookie: sdrCookie },
     })
-    expect(sdrReport.json().leads).toBe(1)
-    expect(sdrReport.json().appointments).toBe(1)
+    expect(sdrReport.json().leads).toBe(2)
+    expect(sdrReport.json().appointments).toBe(2)
   })
 })

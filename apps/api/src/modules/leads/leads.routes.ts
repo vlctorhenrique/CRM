@@ -50,7 +50,7 @@ export async function registerLeadRoutes(app: FastifyInstance): Promise<void> {
   app.get(
     '/v1/leads',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('leads:view_all'),
       schema: {
         tags: ['Leads'],
         summary: 'Lista os leads visíveis para o usuário',
@@ -67,7 +67,7 @@ export async function registerLeadRoutes(app: FastifyInstance): Promise<void> {
   app.post(
     '/v1/leads',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('leads:edit'),
       schema: {
         tags: ['Leads'],
         summary: 'Cadastra um lead manualmente',
@@ -90,7 +90,7 @@ export async function registerLeadRoutes(app: FastifyInstance): Promise<void> {
   app.get(
     '/v1/leads/:leadId',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('leads:view_all'),
       schema: {
         tags: ['Leads'],
         summary: 'Detalha um lead e sua conversa',
@@ -113,7 +113,7 @@ export async function registerLeadRoutes(app: FastifyInstance): Promise<void> {
   app.patch(
     '/v1/leads/:leadId',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('leads:edit'),
       schema: {
         tags: ['Leads'],
         summary: 'Atualiza dados do lead',
@@ -138,7 +138,7 @@ export async function registerLeadRoutes(app: FastifyInstance): Promise<void> {
   app.post(
     '/v1/leads/:leadId/claim',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('leads:edit'),
       schema: {
         tags: ['Leads'],
         summary: 'Assume um lead não atribuído',
@@ -161,7 +161,7 @@ export async function registerLeadRoutes(app: FastifyInstance): Promise<void> {
   app.post(
     '/v1/leads/:leadId/release',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('leads:edit'),
       schema: {
         tags: ['Leads'],
         summary: 'Remove o responsável do lead',
@@ -184,7 +184,7 @@ export async function registerLeadRoutes(app: FastifyInstance): Promise<void> {
   app.post(
     '/v1/leads/:leadId/consent',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('leads:edit'),
       schema: {
         tags: ['Leads'],
         summary: 'Registra consentimento explícito do lead',
@@ -209,7 +209,7 @@ export async function registerLeadRoutes(app: FastifyInstance): Promise<void> {
   app.post(
     '/v1/leads/:leadId/read',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('leads:view_all'),
       schema: {
         tags: ['Leads'],
         summary: 'Marca a conversa do lead como lida',
@@ -226,7 +226,7 @@ export async function registerLeadRoutes(app: FastifyInstance): Promise<void> {
   app.post(
     '/v1/leads/:leadId/messages',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('conversations:send'),
       config: {
         rateLimit: {
           max: 60,

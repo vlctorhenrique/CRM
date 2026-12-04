@@ -34,7 +34,7 @@ export async function registerAppointmentRoutes(app: FastifyInstance): Promise<v
   app.get(
     '/v1/appointments',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('appointments:view'),
       schema: {
         tags: ['Appointments'],
         summary: 'Lista agendamentos visíveis para o usuário',
@@ -51,7 +51,7 @@ export async function registerAppointmentRoutes(app: FastifyInstance): Promise<v
   app.post(
     '/v1/appointments',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('appointments:manage'),
       schema: {
         tags: ['Appointments'],
         summary: 'Cria um agendamento manualmente',
@@ -74,7 +74,7 @@ export async function registerAppointmentRoutes(app: FastifyInstance): Promise<v
   app.get(
     '/v1/appointments/:appointmentId',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('appointments:view'),
       schema: {
         tags: ['Appointments'],
         summary: 'Detalha um agendamento',
@@ -96,7 +96,7 @@ export async function registerAppointmentRoutes(app: FastifyInstance): Promise<v
   app.patch(
     '/v1/appointments/:appointmentId',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('appointments:manage'),
       schema: {
         tags: ['Appointments'],
         summary: 'Atualiza o status ou os dados de um agendamento',

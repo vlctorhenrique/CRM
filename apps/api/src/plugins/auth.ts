@@ -1,10 +1,11 @@
-import type { BusinessHours, UserRole } from '@crm/shared'
+import type { BusinessHours } from '@crm/shared'
 import { and, eq } from 'drizzle-orm'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { tenants, users } from '../db/schema/index.js'
 import { ACCESS_COOKIE } from '../lib/cookies.js'
 import { AppError, unauthenticated } from '../lib/errors.js'
 import { verifyAccessToken } from '../lib/jwt.js'
+import { can, type Permission } from '../lib/permissions.js'
 import { toAuthUser, toTenantSummary } from '../lib/session.js'
 import type { AuthContext } from '../types/fastify.js'
 
@@ -76,16 +77,19 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
   )
 
   app.decorate(
-    'requireRole',
-    (roles: readonly UserRole[]) =>
-      async function requireRole(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    'requirePermission',
+    (permission: Permission) =>
+      async function requirePermission(
+        request: FastifyRequest,
+        reply: FastifyReply,
+      ): Promise<void> {
         await app.authenticate(request, reply)
 
         if (!request.auth) {
           throw unauthenticated()
         }
 
-        if (!roles.includes(request.auth.user.role)) {
+        if (!can(request.auth.user, permission)) {
           throw new AppError(
             403,
             'FORBIDDEN',

@@ -13,7 +13,7 @@ export async function registerReportRoutes(app: FastifyInstance): Promise<void> 
   app.get(
     '/v1/reports/summary',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('reports:view'),
       schema: { tags: ['Relatórios'], summary: 'Resumo de indicadores do período' },
     },
     async (request, reply) => {
@@ -28,7 +28,7 @@ export async function registerReportRoutes(app: FastifyInstance): Promise<void> 
   app.get(
     '/v1/reports/pilot',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('reports:view'),
       schema: { tags: ['Relatórios'], summary: 'Indicadores do piloto' },
     },
     async (request, reply) => {
@@ -41,7 +41,7 @@ export async function registerReportRoutes(app: FastifyInstance): Promise<void> 
   app.get(
     '/v1/reports/cadences',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('reports:view'),
       schema: { tags: ['Relatórios'], summary: 'Desempenho das cadências' },
     },
     async (request, reply) => {
@@ -56,7 +56,7 @@ export async function registerReportRoutes(app: FastifyInstance): Promise<void> 
   app.get(
     '/v1/reports/appointments',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('reports:view'),
       schema: { tags: ['Relatórios'], summary: 'Agendamentos por status' },
     },
     async (request, reply) => {
