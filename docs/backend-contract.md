@@ -49,11 +49,15 @@ responsável. Ao cancelar: registrar motivo, `cancelled_at` e auditoria.
 ### message_templates
 
 `id`, `tenant_id`, `name`, `category`, `language`, `body`, `variables` (jsonb string[]),
-`status`, `meta_template_id`, `rejection_reason`, `created_by_user_id`, timestamps.
+`variable_order` (jsonb string[]), `status`, `meta_template_id`, `meta_template_name`,
+`meta_language`, `meta_synced_at`, `rejection_reason`, `created_by_user_id`, timestamps.
 
-- `variables` é derivado do body (`{{nome}}`, `{{procedimento}}`, etc.).
-- `draft` pode ser editado; `approved` não pode ter body alterado sem voltar para `pending`.
-- Templates são locais; aprovação na Meta é sincronização manual em B5.
+- `variables` e `variable_order` são derivados do body (`{{nome}}`, `{{procedimento}}`, etc.).
+- O status é somente leitura na API; ele muda apenas pela sincronização com a Meta.
+- `draft` pode ser editado; `approved` não pode ter body alterado.
+- Templates são locais; a sincronização manual em B5 atualiza os vinculados por
+  `meta_template_name + meta_language` e lista os demais como não vinculados, sem criá-los.
+- Alertar quando o body começa ou termina com variável, pois a Meta pode rejeitar.
 
 ### cadences e cadence_steps
 
@@ -161,7 +165,8 @@ Cancelamento usa `PATCH` com `status: "cancelled"` e `cancellationReason`.
 | GET    | `/v1/templates`             | autenticado   | Lista com `status` e `search` |
 | POST   | `/v1/templates`             | admin/gerente | Cria rascunho                 |
 | GET    | `/v1/templates/:templateId` | autenticado   | Detalhe                       |
-| PATCH  | `/v1/templates/:templateId` | admin/gerente | Atualiza corpo/dados/status   |
+| PATCH  | `/v1/templates/:templateId` | admin/gerente | Atualiza corpo/dados          |
+| POST   | `/v1/templates/sync`        | admin/gerente | Sincroniza status com a Meta  |
 
 ### Cadences
 
@@ -281,6 +286,10 @@ Body: `{ "phone": "...", "name?": "...", "text": "..." }`. Retorna `processed`, 
 - `APPOINTMENT_CONFLICT` 409: horário já ocupado para o mesmo profissional.
 - `CADENCE_NOT_ACTIVE` 409: cadência não está ativa.
 - `TEMPLATE_NOT_APPROVED` 409: template não aprovado.
+- `APPROVED_TEMPLATE_LOCKED` 409: body de template aprovado é somente leitura.
+- `WHATSAPP_WABA_ID_MISSING` 422: conta sem WABA ID para sincronizar templates.
+- `WHATSAPP_TOKEN_MISSING` 422: token da conta ausente para sincronizar.
+- `META_TEMPLATE_SYNC_FAILED` 502: Meta recusou ou não respondeu à sincronização.
 - `WHATSAPP_WINDOW_CLOSED` 409: fora da janela 24h para texto livre.
 - `WHATSAPP_NOT_CONFIGURED` 409/503: número não configurado.
 - `INVALID_WINDOW` 400: janela de horário inválida.

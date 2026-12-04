@@ -693,14 +693,24 @@ export const updateAppointmentSchema = z
 
 export type UpdateAppointmentInput = z.infer<typeof updateAppointmentSchema>
 
+const metaTemplateNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(512)
+  .regex(/^[a-z0-9_]+$/, 'Use apenas minúsculas, números e _')
+
+const metaLanguageSchema = z
+  .string()
+  .trim()
+  .regex(/^[a-z]{2}(?:_[A-Z]{2})?$/, 'Use o formato pt_BR')
+
 export const createTemplateSchema = z.object({
   name: z.string().trim().min(2, 'Informe o nome').max(120),
   category: z.enum(TEMPLATE_CATEGORIES).default('marketing'),
-  language: z
-    .string()
-    .trim()
-    .regex(/^[a-z]{2}(?:_[A-Z]{2})?$/, 'Use o formato pt_BR')
-    .default('pt_BR'),
+  language: metaLanguageSchema.default('pt_BR'),
+  metaTemplateName: metaTemplateNameSchema.nullable().optional(),
+  metaLanguage: metaLanguageSchema.optional(),
   body: z.string().trim().min(1, 'Escreva o conteúdo').max(1024),
 })
 
@@ -710,13 +720,10 @@ export const updateTemplateSchema = z
   .object({
     name: z.string().trim().min(2).max(120).optional(),
     category: z.enum(TEMPLATE_CATEGORIES).optional(),
-    language: z
-      .string()
-      .trim()
-      .regex(/^[a-z]{2}(?:_[A-Z]{2})?$/)
-      .optional(),
+    language: metaLanguageSchema.optional(),
+    metaTemplateName: metaTemplateNameSchema.nullable().optional(),
+    metaLanguage: metaLanguageSchema.optional(),
     body: z.string().trim().min(1).max(1024).optional(),
-    status: z.enum(TEMPLATE_STATUSES).optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Informe ao menos um campo para atualizar',
@@ -979,8 +986,13 @@ export interface MessageTemplateView {
   language: string
   body: string
   variables: string[]
+  variableOrder: string[]
+  warnings: string[]
   status: TemplateStatus
   metaTemplateId: string | null
+  metaTemplateName: string | null
+  metaLanguage: string
+  metaSyncedAt: string | null
   rejectionReason: string | null
   createdAt: string
   updatedAt: string
@@ -989,6 +1001,20 @@ export interface MessageTemplateView {
 export interface TemplateListResponse {
   items: MessageTemplateView[]
   total: number
+}
+
+export interface MetaTemplateUnlinkedView {
+  metaTemplateId: string
+  name: string
+  language: string
+  status: string
+  category: string
+  rejectedReason: string | null
+}
+
+export interface TemplateSyncResult {
+  synced: number
+  unlinked: MetaTemplateUnlinkedView[]
 }
 
 export interface CadenceStepView {

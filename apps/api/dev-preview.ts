@@ -108,11 +108,13 @@ async function seed(db: AppDatabase, accountDefaults: PreviewAccountDefaults): P
   const demoTemplates = [
     {
       name: 'Reengajamento 24h',
+      metaTemplateName: 'reengajamento_24h',
       body: 'Oi, {{nome}}! Passando para saber se você ainda tem interesse em {{procedimento}}. Posso te ajudar com os próximos passos?',
       variables: ['nome', 'procedimento'],
     },
     {
       name: 'Reengajamento 72h',
+      metaTemplateName: 'reengajamento_72h',
       body: '{{nome}}, reservei um horário especial para sua avaliação. Quer que eu te envie as opções?',
       variables: ['nome'],
     },
@@ -145,7 +147,10 @@ async function seed(db: AppDatabase, accountDefaults: PreviewAccountDefaults): P
       language: 'pt_BR',
       body: template.body,
       variables: template.variables,
+      variableOrder: template.variables,
       status: 'approved',
+      metaTemplateName: template.metaTemplateName,
+      metaLanguage: 'pt_BR',
       createdByUserId: admin?.id ?? null,
       createdAt: now,
       updatedAt: now,

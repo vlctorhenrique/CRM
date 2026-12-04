@@ -35,6 +35,7 @@ export const expectedRoutes = new Map<string, string>([
   ['PATCH /v1/cadence-enrollments/:enrollmentId', 'cadences:manage'],
   ['GET /v1/templates', 'templates:view'],
   ['POST /v1/templates', 'templates:manage'],
+  ['POST /v1/templates/sync', 'templates:manage'],
   ['GET /v1/templates/:templateId', 'templates:view'],
   ['PATCH /v1/templates/:templateId', 'templates:manage'],
   ['GET /v1/reports/summary', 'reports:view'],

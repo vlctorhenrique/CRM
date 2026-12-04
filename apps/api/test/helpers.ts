@@ -3,6 +3,7 @@ import type { OutgoingHttpHeaders } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_BUSINESS_HOURS, type UserRole } from '@crm/shared'
 import { PGlite } from '@electric-sql/pglite'
+import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/pglite'
 import { migrate } from 'drizzle-orm/pglite/migrator'
 import type { FastifyInstance } from 'fastify'
@@ -154,6 +155,7 @@ export async function seedUser(db: AppDatabase, input: SeedUserInput): Promise<s
 export interface SeedWhatsAppAccountInput {
   tenantId: string
   phoneNumberId?: string
+  wabaId?: string | null
   displayPhoneNumber?: string
   label?: string
   productLine?: string | null
@@ -175,6 +177,7 @@ export async function seedWhatsAppAccount(
       id: randomUUID(),
       tenantId: input.tenantId,
       phoneNumberId: input.phoneNumberId ?? 'test-phone-number-id',
+      wabaId: input.wabaId ?? null,
       displayPhoneNumber: input.displayPhoneNumber ?? '+55 11 90000-0000',
       label: input.label ?? 'Principal',
       productLine: input.productLine ?? null,
@@ -195,6 +198,13 @@ export async function seedWhatsAppAccount(
   }
 
   return account
+}
+
+export async function approveTemplate(db: AppDatabase, templateId: string): Promise<void> {
+  await db
+    .update(schema.messageTemplates)
+    .set({ status: 'approved', updatedAt: new Date() })
+    .where(eq(schema.messageTemplates.id, templateId))
 }
 
 export function signWebhookPayload(payload: string, secret = 'test-app-secret'): string {

@@ -5,6 +5,7 @@ import type { TenantRecord, UserRecord } from '../src/db/schema/index.js'
 import { cadenceTasks, conversations, messages, tenants } from '../src/db/schema/index.js'
 import { processCadenceDueTasks } from '../src/modules/cadences/cadence.worker.js'
 import {
+  approveTemplate,
   createTestContext,
   loginAs,
   seedTenant,
@@ -75,12 +76,7 @@ describe('limite diário por número', () => {
       })
       const templateId = template.json().template.id as string
       templateIds.push(templateId)
-      await ctx.app.inject({
-        method: 'PATCH',
-        url: `/v1/templates/${templateId}`,
-        headers: { cookie },
-        payload: { status: 'approved' },
-      })
+      await approveTemplate(ctx.db, templateId)
     }
 
     const cadence = await ctx.app.inject({
