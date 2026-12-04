@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { TenantRecord, UserRecord } from '../src/db/schema/index.js'
 import {
+  approveTemplate,
   createTestContext,
   loginAs,
   seedTenant,
@@ -171,12 +172,7 @@ describe('fluxo headless', () => {
       payload: { name: 'E2E', body: 'Olá {{nome}}, tudo bem?' },
     })
     const templateId = template.json().template.id as string
-    await context.app.inject({
-      method: 'PATCH',
-      url: `/v1/templates/${templateId}`,
-      headers: { cookie },
-      payload: { status: 'approved' },
-    })
+    await approveTemplate(context.db, templateId)
 
     const cadence = await context.app.inject({
       method: 'POST',

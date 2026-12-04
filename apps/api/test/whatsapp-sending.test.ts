@@ -11,6 +11,7 @@ import {
 } from '../src/db/schema/index.js'
 import { processCadenceDueTasks } from '../src/modules/cadences/cadence.worker.js'
 import {
+  approveTemplate,
   createTestContext,
   loginAs,
   seedTenant,
@@ -72,12 +73,7 @@ describe('envio pelo número correto', () => {
       payload: { name: 'Multi número', body: 'Olá {{nome}}' },
     })
     const templateId = template.json().template.id as string
-    await ctx.app.inject({
-      method: 'PATCH',
-      url: `/v1/templates/${templateId}`,
-      headers: { cookie },
-      payload: { status: 'approved' },
-    })
+    await approveTemplate(ctx.db, templateId)
 
     const cadence = await ctx.app.inject({
       method: 'POST',

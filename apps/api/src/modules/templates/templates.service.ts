@@ -5,24 +5,45 @@ import type {
   MessageTemplateView,
   TemplateListResponse,
   TemplateStatus,
+  TemplateSyncResult,
   UpdateTemplateInput,
 } from '@crm/shared'
-import { and, count, eq, ilike, inArray } from 'drizzle-orm'
+import { and, asc, count, eq, ilike, inArray } from 'drizzle-orm'
+import type { AppConfig } from '../../config/env.js'
 import type { AppDatabase } from '../../db/client.js'
-import { messageTemplates } from '../../db/schema/index.js'
+import { messageTemplates, whatsappAccounts } from '../../db/schema/index.js'
+import { recordAudit } from '../../lib/audit.js'
 import { AppError } from '../../lib/errors.js'
 import { extractTemplateVariables, TEMPLATE_VARIABLES } from '../cadences/template-render.js'
+import { listMetaTemplates } from './meta-templates.client.js'
 
 interface TemplateContext {
   user: AuthUser
 }
 
-const ALLOWED_TRANSITIONS: Record<TemplateStatus, TemplateStatus[]> = {
-  draft: ['draft', 'pending', 'approved', 'paused'],
-  pending: ['pending', 'approved', 'rejected', 'draft'],
-  approved: ['approved', 'paused', 'pending'],
-  rejected: ['rejected', 'draft'],
-  paused: ['paused', 'draft'],
+const META_STATUS_MAP: Record<string, TemplateStatus> = {
+  APPROVED: 'approved',
+  PENDING: 'pending',
+  REJECTED: 'rejected',
+  PAUSED: 'paused',
+  DISABLED: 'paused',
+}
+
+const VARIABLE_AT_START = /^\s*\{\{[^{}]+\}\}/
+const VARIABLE_AT_END = /\{\{[^{}]+\}\}\s*$/
+
+function templateBodyWarnings(body: string): string[] {
+  const warnings: string[] = []
+
+  if (VARIABLE_AT_START.test(body)) {
+    warnings.push('O corpo começa com uma variável; a Meta pode rejeitar o template.')
+  }
+
+  if (VARIABLE_AT_END.test(body)) {
+    warnings.push('O corpo termina com uma variável; a Meta pode rejeitar o template.')
+  }
+
+  return warnings
 }
 
 function toView(row: typeof messageTemplates.$inferSelect): MessageTemplateView {
@@ -33,8 +54,13 @@ function toView(row: typeof messageTemplates.$inferSelect): MessageTemplateView 
     language: row.language,
     body: row.body,
     variables: row.variables,
+    variableOrder: row.variableOrder,
+    warnings: templateBodyWarnings(row.body),
     status: row.status,
     metaTemplateId: row.metaTemplateId,
+    metaTemplateName: row.metaTemplateName,
+    metaLanguage: row.metaLanguage,
+    metaSyncedAt: row.metaSyncedAt?.toISOString() ?? null,
     rejectionReason: row.rejectionReason,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -142,7 +168,10 @@ export async function createTemplate(
         language: input.language,
         body: input.body,
         variables,
+        variableOrder: variables,
         status: 'draft',
+        metaTemplateName: input.metaTemplateName ?? null,
+        metaLanguage: input.metaLanguage ?? input.language,
         createdByUserId: context.user.id,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -179,19 +208,11 @@ export async function updateTemplate(
     throw new AppError(404, 'TEMPLATE_NOT_FOUND', 'Template não encontrado.')
   }
 
-  if (input.status && !ALLOWED_TRANSITIONS[current.status].includes(input.status)) {
-    throw new AppError(
-      409,
-      'INVALID_TEMPLATE_TRANSITION',
-      `Não é possível mudar de ${current.status} para ${input.status}.`,
-    )
-  }
-
-  if (input.body !== undefined && current.status === 'approved' && input.status !== 'pending') {
+  if (input.body !== undefined && current.status === 'approved') {
     throw new AppError(
       409,
       'APPROVED_TEMPLATE_LOCKED',
-      'Para alterar o corpo de um template aprovado, volte para pendente.',
+      'O corpo de um template aprovado é somente leitura. Sincronize e edite na Meta.',
     )
   }
 
@@ -200,18 +221,15 @@ export async function updateTemplate(
   if (input.name !== undefined) values.name = input.name
   if (input.category !== undefined) values.category = input.category
   if (input.language !== undefined) values.language = input.language
-  if (input.status !== undefined) {
-    values.status = input.status
-    values.rejectionReason =
-      input.status === 'rejected' ? (values.rejectionReason ?? current.rejectionReason) : null
+  if (input.metaTemplateName !== undefined) {
+    values.metaTemplateName = input.metaTemplateName ?? null
   }
+  if (input.metaLanguage !== undefined) values.metaLanguage = input.metaLanguage
   if (input.body !== undefined) {
+    const variables = validateVariables(input.body)
     values.body = input.body
-    values.variables = validateVariables(input.body)
-  }
-
-  if (input.status === 'rejected' && !values.rejectionReason) {
-    values.rejectionReason = 'Rejeitado pela equipe'
+    values.variables = variables
+    values.variableOrder = variables
   }
 
   try {
@@ -233,6 +251,103 @@ export async function updateTemplate(
 
     throw error
   }
+}
+
+export async function syncMetaTemplates(
+  db: AppDatabase,
+  config: AppConfig,
+  context: TemplateContext,
+  tenantId: string,
+  input: { whatsappAccountId?: string | undefined },
+): Promise<TemplateSyncResult> {
+  const conditions = [eq(whatsappAccounts.tenantId, tenantId)]
+
+  if (input.whatsappAccountId) {
+    conditions.push(eq(whatsappAccounts.id, input.whatsappAccountId))
+  }
+
+  const accounts = await db
+    .select()
+    .from(whatsappAccounts)
+    .where(and(...conditions))
+    .orderBy(asc(whatsappAccounts.createdAt))
+
+  const account = input.whatsappAccountId
+    ? accounts[0]
+    : (accounts.find((candidate) => candidate.wabaId) ?? accounts[0])
+
+  if (!account) {
+    throw new AppError(
+      404,
+      'WHATSAPP_ACCOUNT_NOT_FOUND',
+      'Conta de WhatsApp não encontrada para este tenant.',
+    )
+  }
+
+  const metaTemplates = await listMetaTemplates(config, account)
+  const rows = await db
+    .select()
+    .from(messageTemplates)
+    .where(eq(messageTemplates.tenantId, tenantId))
+
+  const localByMetaKey = new Map<string, (typeof rows)[number]>()
+
+  for (const row of rows) {
+    if (row.metaTemplateName) {
+      localByMetaKey.set(`${row.metaTemplateName}\u0000${row.metaLanguage}`, row)
+    }
+  }
+
+  const syncedAt = new Date()
+  const unlinked: TemplateSyncResult['unlinked'] = []
+  let synced = 0
+
+  for (const metaTemplate of metaTemplates) {
+    const key = `${metaTemplate.name}\u0000${metaTemplate.language}`
+    const local = localByMetaKey.get(key)
+
+    if (!local) {
+      unlinked.push({
+        metaTemplateId: metaTemplate.id,
+        name: metaTemplate.name,
+        language: metaTemplate.language,
+        status: metaTemplate.status,
+        category: metaTemplate.category,
+        rejectedReason: metaTemplate.rejected_reason ?? null,
+      })
+      continue
+    }
+
+    const status = META_STATUS_MAP[metaTemplate.status]
+
+    if (!status) {
+      continue
+    }
+
+    await db
+      .update(messageTemplates)
+      .set({
+        status,
+        metaTemplateId: metaTemplate.id,
+        metaSyncedAt: syncedAt,
+        rejectionReason: metaTemplate.rejected_reason ?? null,
+        updatedAt: syncedAt,
+      })
+      .where(and(eq(messageTemplates.id, local.id), eq(messageTemplates.tenantId, tenantId)))
+
+    synced += 1
+  }
+
+  await recordAudit(db, {
+    tenantId,
+    actorUserId: context.user.id,
+    action: 'templates.meta_sync',
+    entityType: 'whatsapp_account',
+    entityId: account.id,
+    metadata: { synced, unlinked: unlinked.length },
+  })
+
+  return { synced, unlinked }
 }
 
 export async function assertApprovedTemplates(

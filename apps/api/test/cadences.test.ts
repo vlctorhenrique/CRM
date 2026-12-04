@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { TenantRecord, UserRecord } from '../src/db/schema/index.js'
 import { cadenceTasks, conversations } from '../src/db/schema/index.js'
 import {
+  approveTemplate,
   createTestContext,
   loginAs,
   seedTenant,
@@ -42,13 +43,7 @@ describe('cadências e inscrições', () => {
       expect(created.statusCode).toBe(201)
       const id = created.json().template.id as string
       templateIds.push(id)
-      const approved = await context.app.inject({
-        method: 'PATCH',
-        url: `/v1/templates/${id}`,
-        headers: { cookie: adminCookie },
-        payload: { status: 'approved' },
-      })
-      expect(approved.statusCode).toBe(200)
+      await approveTemplate(context.db, id)
     }
 
     const createdLead = await context.app.inject({

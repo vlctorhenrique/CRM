@@ -373,8 +373,12 @@ export const messageTemplates = pgTable(
     language: text('language').notNull().default('pt_BR'),
     body: text('body').notNull(),
     variables: jsonb('variables').$type<string[]>().notNull().default([]),
+    variableOrder: jsonb('variable_order').$type<string[]>().notNull().default([]),
     status: templateStatusEnum('status').notNull().default('draft'),
     metaTemplateId: text('meta_template_id'),
+    metaTemplateName: text('meta_template_name'),
+    metaLanguage: text('meta_language').notNull().default('pt_BR'),
+    metaSyncedAt: timestamp('meta_synced_at', { withTimezone: true }),
     rejectionReason: text('rejection_reason'),
     createdByUserId: uuid('created_by_user_id').references(() => users.id, {
       onDelete: 'set null',

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { TenantRecord, UserRecord } from '../src/db/schema/index.js'
 import { cadenceEnrollments, cadenceTasks, conversations } from '../src/db/schema/index.js'
 import {
+  approveTemplate,
   createTestContext,
   loginAs,
   seedTenant,
@@ -109,12 +110,7 @@ describe('hooks de cadência no webhook', () => {
       payload: { name: 'Hook', body: 'Olá {{nome}}' },
     })
     const templateId = template.json().template.id as string
-    await context.app.inject({
-      method: 'PATCH',
-      url: `/v1/templates/${templateId}`,
-      headers: { cookie },
-      payload: { status: 'approved' },
-    })
+    await approveTemplate(context.db, templateId)
     const cadence = await context.app.inject({
       method: 'POST',
       url: '/v1/cadences',

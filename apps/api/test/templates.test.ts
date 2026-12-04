@@ -32,6 +32,7 @@ describe('templates de mensagem', () => {
       headers: { cookie: adminCookie },
       payload: {
         name: 'Boas-vindas',
+        metaTemplateName: 'boas_vindas',
         body: 'Olá {{nome}}, tudo bem na {{clinica}}?',
       },
     })
@@ -39,7 +40,37 @@ describe('templates de mensagem', () => {
     expect(response.statusCode).toBe(201)
     expect(response.json().template.status).toBe('draft')
     expect(response.json().template.variables).toEqual(['nome', 'clinica'])
+    expect(response.json().template.variableOrder).toEqual(['nome', 'clinica'])
+    expect(response.json().template.metaTemplateName).toBe('boas_vindas')
+    expect(response.json().template.metaLanguage).toBe('pt_BR')
     templateId = response.json().template.id
+  })
+
+  it('valida o nome do template na Meta e avisa variável nas pontas', async () => {
+    const invalidMetaName = await context.app.inject({
+      method: 'POST',
+      url: '/v1/templates',
+      headers: { cookie: adminCookie },
+      payload: {
+        name: 'Meta inválida',
+        metaTemplateName: 'Boas-Vindas',
+        body: 'Olá',
+      },
+    })
+    expect(invalidMetaName.statusCode).toBe(422)
+
+    const warning = await context.app.inject({
+      method: 'POST',
+      url: '/v1/templates',
+      headers: { cookie: adminCookie },
+      payload: {
+        name: 'Começa com variável',
+        metaTemplateName: 'comeca_com_variavel',
+        body: '{{nome}}, tudo bem?',
+      },
+    })
+    expect(warning.statusCode).toBe(201)
+    expect(warning.json().template.warnings.join(' ').toLowerCase()).toContain('come')
   })
 
   it('rejeita variável desconhecida e nome duplicado', async () => {
@@ -79,47 +110,40 @@ describe('templates de mensagem', () => {
     expect(list.json().total).toBeGreaterThanOrEqual(1)
   })
 
-  it('valida transições e trava corpo de template aprovado', async () => {
-    const approved = await context.app.inject({
+  it('mantém o status somente leitura e permite editar rascunho e vínculo', async () => {
+    const statusPatch = await context.app.inject({
       method: 'PATCH',
       url: `/v1/templates/${templateId}`,
       headers: { cookie: adminCookie },
       payload: { status: 'approved' },
     })
-    expect(approved.statusCode).toBe(200)
-    expect(approved.json().template.status).toBe('approved')
+    expect(statusPatch.statusCode).toBe(422)
 
-    const locked = await context.app.inject({
+    const bodyPatch = await context.app.inject({
       method: 'PATCH',
       url: `/v1/templates/${templateId}`,
       headers: { cookie: adminCookie },
-      payload: { body: 'Olá {{nome}}!' },
+      payload: { body: 'Oi {{nome}}, tudo bem?', metaTemplateName: 'boas_vindas_2' },
     })
-    expect(locked.statusCode).toBe(409)
-    expect(locked.json().error.code).toBe('APPROVED_TEMPLATE_LOCKED')
+    expect(bodyPatch.statusCode).toBe(200)
+    expect(bodyPatch.json().template.status).toBe('draft')
+    expect(bodyPatch.json().template.variables).toEqual(['nome'])
+    expect(bodyPatch.json().template.variableOrder).toEqual(['nome'])
+    expect(bodyPatch.json().template.metaTemplateName).toBe('boas_vindas_2')
 
-    const backToPending = await context.app.inject({
-      method: 'PATCH',
-      url: `/v1/templates/${templateId}`,
-      headers: { cookie: adminCookie },
-      payload: { body: 'Oi {{nome}}, tudo bem?', status: 'pending' },
-    })
-    expect(backToPending.statusCode).toBe(200)
-    expect(backToPending.json().template.variables).toEqual(['nome'])
-
-    const invalid = await context.app.inject({
+    const invalidStatus = await context.app.inject({
       method: 'PATCH',
       url: `/v1/templates/${templateId}`,
       headers: { cookie: adminCookie },
       payload: { status: 'completed' },
     })
-    expect(invalid.statusCode).toBe(422)
+    expect(invalidStatus.statusCode).toBe(422)
   })
 
   it('filtra por status e retorna 404 para id inexistente', async () => {
     const filtered = await context.app.inject({
       method: 'GET',
-      url: '/v1/templates?status=pending&search=Boas',
+      url: '/v1/templates?status=draft&search=Boas',
       headers: { cookie: adminCookie },
     })
     expect(filtered.statusCode).toBe(200)

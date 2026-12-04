@@ -3,7 +3,13 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { parseInput } from '../../lib/validation.js'
 import { getAuthContext } from '../../plugins/auth.js'
-import { createTemplate, getTemplate, listTemplates, updateTemplate } from './templates.service.js'
+import {
+  createTemplate,
+  getTemplate,
+  listTemplates,
+  syncMetaTemplates,
+  updateTemplate,
+} from './templates.service.js'
 
 const templateParamsSchema = z.object({
   templateId: z.uuid(),
@@ -14,6 +20,10 @@ const listQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
+})
+
+const syncBodySchema = z.object({
+  whatsappAccountId: z.uuid().optional(),
 })
 
 export async function registerTemplateRoutes(app: FastifyInstance): Promise<void> {
@@ -50,6 +60,29 @@ export async function registerTemplateRoutes(app: FastifyInstance): Promise<void
     },
   )
 
+  app.post(
+    '/v1/templates/sync',
+    {
+      preHandler: app.requirePermission('templates:manage'),
+      schema: {
+        tags: ['Templates'],
+        summary: 'Sincroniza status e vínculos dos templates com a Meta',
+      },
+    },
+    async (request, reply) => {
+      const auth = getAuthContext(request)
+      const input = parseInput(syncBodySchema, request.body ?? {})
+      const result = await syncMetaTemplates(
+        app.db,
+        app.config,
+        { user: auth.user },
+        auth.tenant.id,
+        input,
+      )
+      return reply.send(result)
+    },
+  )
+
   app.get(
     '/v1/templates/:templateId',
     {
@@ -72,7 +105,7 @@ export async function registerTemplateRoutes(app: FastifyInstance): Promise<void
       preHandler: app.requirePermission('templates:manage'),
       schema: {
         tags: ['Templates'],
-        summary: 'Atualiza um template e seu status',
+        summary: 'Atualiza os dados editáveis de um template',
       },
     },
     async (request, reply) => {

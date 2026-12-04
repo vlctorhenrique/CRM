@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
+  approveTemplate,
   createTestContext,
   loginAs,
   seedTenant,
@@ -128,13 +129,7 @@ describe('isolamento entre clínicas', () => {
     expect(templateB.statusCode).toBe(201)
     bTemplateId = templateB.json().template.id as string
 
-    const approvedTemplateB = await context.app.inject({
-      method: 'PATCH',
-      url: `/v1/templates/${bTemplateId}`,
-      headers: { cookie: cookieB },
-      payload: { status: 'approved' },
-    })
-    expect(approvedTemplateB.statusCode).toBe(200)
+    await approveTemplate(context.db, bTemplateId)
 
     const cadenceB = await context.app.inject({
       method: 'POST',

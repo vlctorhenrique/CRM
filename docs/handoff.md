@@ -1,6 +1,6 @@
 # Contexto atual e handoff
 
-Atualizado em 24/11/2026. Este documento resume o estado do projeto para continuar em outra
+Atualizado em 03/12/2026. Este documento resume o estado do projeto para continuar em outra
 seção. Ele não contém tokens nem segredos.
 
 ## Status
@@ -40,6 +40,11 @@ seção. Ele não contém tokens nem segredos.
 - **Etapa 7 (README/PRD):** pronta em #68–#69 (issue #67): `/v1/reports/pilot`, cartão no painel e
   `docs/pilot.md` com go-live, rotina e rollback. O piloto real depende do número oficial e do token
   permanente da Meta. `verify` e `test:e2e` verdes (21 arquivos, 122 testes).
+- **RBAC e equipe (#90/#94):** concluído. O gerente administra apenas SDRs; o admin gerencia
+  todos os perfis; validações de domínio e testes de RBAC foram atualizados.
+- **Templates Meta (#86):** concluído. Inclui `meta_template_name`, `meta_language`,
+  `meta_synced_at`, `variable_order`, sincronização manual admin/gerente via Graph API, status
+  somente leitura, avisos de variáveis nas pontas e página de templates com templates não vinculados.
 - **Proteção de `main`:** não disponível no plano atual do repositório privado; PR + CI `verify`
   continuam obrigatórios por convenção até o repo ser público/Pro.
 
@@ -237,6 +242,9 @@ No Windows, para encerrar a API: localizar o PID com
 - `apps/api/src/modules/whatsapp/whatsapp.client.ts`: cliente Cloud API + dry-run.
 - `apps/api/src/modules/whatsapp/whatsapp.service.ts`: conta WhatsApp e auditoria.
 - `apps/api/src/modules/leads/leads.service.ts`: leads, conversas, envio manual e janela de 24h.
+- `apps/api/src/modules/templates/meta-templates.client.ts`: listagem paginada na Graph API.
+- `apps/api/src/modules/templates/templates.service.ts`: CRUD, regras de status e sincronização Meta.
+- `apps/web/src/components/templates/templates-manager.tsx`: página de templates e sincronização.
 - `apps/api/src/modules/dashboard/dashboard.service.ts`: métricas.
 - `apps/api/src/db/schema/index.ts` e `apps/api/drizzle/0001_true_terror.sql`: schema/migration.
 - `apps/api/src/config/env.ts`: validação de ambiente e modo live.

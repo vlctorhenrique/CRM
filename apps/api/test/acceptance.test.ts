@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { processAiInsights } from '../src/modules/ai/ai.service.js'
 import {
+  approveTemplate,
   createTestContext,
   loginAs,
   seedTenant,
@@ -176,12 +177,7 @@ describe('critérios de aceitação do MVP', () => {
       payload: { name: 'Aceitação', body: 'Olá {{nome}}, tudo bem?' },
     })
     const templateId = template.json().template.id as string
-    await context.app.inject({
-      method: 'PATCH',
-      url: `/v1/templates/${templateId}`,
-      headers: { cookie: adminCookie },
-      payload: { status: 'approved' },
-    })
+    await approveTemplate(context.db, templateId)
 
     const cadence = await context.app.inject({
       method: 'POST',
