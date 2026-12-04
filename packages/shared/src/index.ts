@@ -905,6 +905,7 @@ export interface MessageView {
   body: string | null
   providerMessageId: string | null
   senderName: string | null
+  errorCode: number | null
   errorMessage: string | null
   providerTimestamp: string | null
   createdAt: string

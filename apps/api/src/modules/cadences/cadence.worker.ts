@@ -15,6 +15,14 @@ import {
   whatsappAccounts,
 } from '../../db/schema/index.js'
 import { describeEligibilityReason, getCadenceEligibility } from '../../lib/consent.js'
+import {
+  applyPermanentFailure,
+  classifyWhatsAppError,
+  describeWhatsAppFailure,
+  nextDayRetryAt,
+  notifyAccountFailureSpike,
+  rescheduleTask,
+} from '../whatsapp/failure.service.js'
 import { sendWhatsAppTemplate, sendWhatsAppText } from '../whatsapp/whatsapp.client.js'
 import { countSentTodayByAccount } from '../whatsapp/whatsapp.service.js'
 import {
@@ -436,6 +444,7 @@ export async function processCadenceDueTasks(
       status: sent.status === 'sent' ? 'sent' : 'failed',
       providerMessageId: sent.providerMessageId,
       body: rendered.text,
+      errorCode: sent.errorCode,
       errorMessage: sent.errorMessage,
       providerTimestamp: sent.status === 'sent' ? now : null,
       createdAt: now,
@@ -456,16 +465,43 @@ export async function processCadenceDueTasks(
         .where(eq(cadenceTasks.id, locked.id))
       result.sent += 1
       await advanceEnrollment(db, locked.tenantId, locked.enrollmentId)
-    } else if (
-      await failTask(
-        db,
-        locked,
-        sent.errorMessage ?? 'Falha ao enviar mensagem',
-        locked.attempts + 1,
-        now,
-      )
-    ) {
-      result.failed += 1
+    } else {
+      const reason = describeWhatsAppFailure(sent.errorCode, sent.errorMessage)
+      const failureKind = classifyWhatsAppError(sent.errorCode)
+
+      if (failureKind === 'permanent') {
+        await applyPermanentFailure(db, {
+          tenantId: locked.tenantId,
+          enrollmentId: locked.enrollmentId,
+          leadId: lead.id,
+          taskId: locked.id,
+          attempts: locked.attempts + 1,
+          reason,
+          now,
+        })
+        await notify(
+          db,
+          locked.tenantId,
+          enrollment.createdByUserId ?? lead.ownerUserId,
+          'cadence_failed',
+          'Falha na cadência',
+          reason,
+          locked.enrollmentId,
+        )
+        await notifyAccountFailureSpike(db, account, now)
+        result.failed += 1
+      } else if (failureKind === 'throttled') {
+        await rescheduleTask(db, {
+          tenantId: locked.tenantId,
+          taskId: locked.id,
+          nextAttemptAt: nextDayRetryAt(now),
+          error: reason,
+          now,
+        })
+        result.failed += 1
+      } else if (await failTask(db, locked, reason, locked.attempts + 1, now)) {
+        result.failed += 1
+      }
     }
   }
 
