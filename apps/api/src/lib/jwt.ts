@@ -1,4 +1,4 @@
-import type { UserRole } from '@crm/shared'
+import { USER_ROLES, type UserRole } from '@crm/shared'
 import { jwtVerify, SignJWT } from 'jose'
 import type { AppConfig } from '../config/env.js'
 
@@ -61,12 +61,12 @@ export async function verifyAccessToken(
     if (
       typeof userId !== 'string' ||
       typeof tenantId !== 'string' ||
-      (role !== 'admin' && role !== 'manager' && role !== 'sdr')
+      !USER_ROLES.includes(role as UserRole)
     ) {
       return null
     }
 
-    return { userId, tenantId, role }
+    return { userId, tenantId, role: role as UserRole }
   } catch {
     return null
   }

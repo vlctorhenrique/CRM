@@ -6,6 +6,14 @@ import { refreshTokens, users } from '../../db/schema/index.js'
 import { recordAudit } from '../../lib/audit.js'
 import { hashPassword } from '../../lib/crypto.js'
 import { AppError, notFound } from '../../lib/errors.js'
+import {
+  can,
+  canCreateUserWithRole,
+  canEditUser,
+  canManageUser,
+  isAdminRole,
+  isSameRole,
+} from '../../lib/permissions.js'
 import { toAuthUser } from '../../lib/session.js'
 
 export interface AuditMetadata {
@@ -48,11 +56,11 @@ export async function createUser(
   input: CreateUserInput,
   metadata: AuditMetadata,
 ): Promise<AuthUser> {
-  if (actorRole !== 'admin' && actorRole !== 'manager') {
+  if (!can(actorRole, 'users:manage_sdr')) {
     throw new AppError(403, 'FORBIDDEN', 'Você não tem permissão para criar usuários.')
   }
 
-  if (actorRole === 'manager' && input.role !== 'sdr') {
+  if (!canCreateUserWithRole(actorRole, input.role)) {
     throw new AppError(403, 'FORBIDDEN', 'Gerentes só podem criar usuários SDR.')
   }
 
@@ -127,7 +135,7 @@ export async function updateUser(
   input: UpdateUserInput,
   metadata: AuditMetadata,
 ): Promise<AuthUser> {
-  if (actorRole !== 'admin' && actorRole !== 'manager') {
+  if (!can(actorRole, 'users:manage_sdr')) {
     throw new AppError(403, 'FORBIDDEN', 'Você não tem permissão para editar usuários.')
   }
 
@@ -141,14 +149,11 @@ export async function updateUser(
     throw notFound('Usuário não encontrado.')
   }
 
-  if (actorRole === 'manager') {
-    if (target.role !== 'sdr') {
-      throw new AppError(403, 'FORBIDDEN', 'Gerentes só podem ativar ou desativar usuários SDR.')
-    }
-
-    if (Object.keys(input).some((field) => field !== 'status')) {
-      throw new AppError(403, 'FORBIDDEN', 'Gerentes só podem ativar ou desativar usuários SDR.')
-    }
+  if (
+    !canManageUser(actorRole, target.role) ||
+    !canEditUser(actorRole, target.role, Object.keys(input))
+  ) {
+    throw new AppError(403, 'FORBIDDEN', 'Gerentes só podem ativar ou desativar usuários SDR.')
   }
 
   if (target.id === actorUserId && input.status === 'disabled') {
@@ -159,7 +164,7 @@ export async function updateUser(
     )
   }
 
-  if (target.id === actorUserId && input.role && input.role !== target.role) {
+  if (target.id === actorUserId && input.role && !isSameRole(input.role, target.role)) {
     throw new AppError(
       400,
       'SELF_ROLE_CHANGE_NOT_ALLOWED',
@@ -168,9 +173,9 @@ export async function updateUser(
   }
 
   const removesActiveAdmin =
-    target.role === 'admin' &&
+    isAdminRole(target.role) &&
     target.status === 'active' &&
-    ((input.role !== undefined && input.role !== 'admin') || input.status === 'disabled')
+    ((input.role && !isAdminRole(input.role)) || input.status === 'disabled')
 
   if (removesActiveAdmin) {
     const activeAdmins = await db
@@ -210,7 +215,7 @@ export async function updateUser(
     changes.name = input.name
   }
 
-  if (input.role !== undefined) {
+  if (input.role) {
     changes.role = input.role
   }
 

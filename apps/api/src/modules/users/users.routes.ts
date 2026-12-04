@@ -13,7 +13,7 @@ export async function registerUsersRoutes(app: FastifyInstance): Promise<void> {
   app.get(
     '/v1/users',
     {
-      preHandler: app.requireRole(['admin', 'manager']),
+      preHandler: app.requirePermission('users:view'),
       schema: {
         tags: ['Usuários'],
         summary: 'Lista os usuários da clínica',
@@ -29,7 +29,7 @@ export async function registerUsersRoutes(app: FastifyInstance): Promise<void> {
   app.post(
     '/v1/users',
     {
-      preHandler: app.requireRole(['admin', 'manager']),
+      preHandler: app.requirePermission('users:manage_sdr'),
       schema: {
         tags: ['Usuários'],
         summary: 'Cria um usuário na clínica',
@@ -49,7 +49,7 @@ export async function registerUsersRoutes(app: FastifyInstance): Promise<void> {
   app.patch(
     '/v1/users/:userId',
     {
-      preHandler: app.requireRole(['admin', 'manager']),
+      preHandler: app.requirePermission('users:manage_sdr'),
       schema: {
         tags: ['Usuários'],
         summary: 'Atualiza um usuário da clínica',

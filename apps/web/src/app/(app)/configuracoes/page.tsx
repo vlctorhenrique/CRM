@@ -1,4 +1,4 @@
-import { ROLE_LABELS, USER_STATUS_LABELS, WEEKDAY_LABELS } from '@crm/shared'
+import { canClient, ROLE_LABELS, USER_STATUS_LABELS, WEEKDAY_LABELS } from '@crm/shared'
 import { Bot, CalendarClock, LockKeyhole, RefreshCw, ShieldCheck } from 'lucide-react'
 import { redirect } from 'next/navigation'
 import { ChangePasswordForm } from '@/components/auth/change-password-form'
@@ -21,7 +21,8 @@ export default async function SettingsPage() {
     redirect('/login')
   }
 
-  const canSeeTeam = session.user.role === 'admin' || session.user.role === 'manager'
+  const canSeeTeam = canClient(session.user, 'users:view')
+  const canEditWhatsApp = canClient(session.user, 'whatsapp:manage')
   const [team, whatsappAccounts] = await Promise.all([
     canSeeTeam ? getTeamMembers() : Promise.resolve([]),
     getWhatsAppAccounts(),
@@ -172,7 +173,7 @@ export default async function SettingsPage() {
         </div>
       </div>
 
-      <WhatsAppSettingsForm accounts={whatsappAccounts} canEdit={session.user.role === 'admin'} />
+      <WhatsAppSettingsForm accounts={whatsappAccounts} canEdit={canEditWhatsApp} />
 
       {canSeeTeam ? (
         <TeamManager
@@ -188,16 +189,13 @@ export default async function SettingsPage() {
               <h2 className="text-base font-semibold text-ink">Equipe</h2>
             </div>
             <p className="mt-1 text-sm text-muted">
-              Seu perfil visualiza apenas os próprios resultados.
+              A gestão de equipe é restrita a administradores e gerentes.
             </p>
           </div>
           <div className="px-6 py-10 text-center">
-            <p className="text-sm font-medium text-ink-soft">
-              Acesso restrito ao seu próprio resultado
-            </p>
+            <p className="text-sm font-medium text-ink-soft">Acesso restrito à gestão</p>
             <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted">
-              Por decisão de privacidade do MVP, a SDR não visualiza os resultados individuais de
-              outras SDRs. Administradores e gerentes acessam a equipe conforme permissão.
+              Administradores e gerentes acessam a equipe conforme permissão.
             </p>
           </div>
         </Card>

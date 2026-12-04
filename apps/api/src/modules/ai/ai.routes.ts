@@ -16,7 +16,7 @@ export async function registerAiRoutes(app: FastifyInstance): Promise<void> {
   app.get(
     '/v1/leads/:leadId/ai-insights',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('leads:view_all'),
       schema: { tags: ['IA'], summary: 'Lista insights de IA do lead' },
     },
     async (request, reply) => {
@@ -31,7 +31,7 @@ export async function registerAiRoutes(app: FastifyInstance): Promise<void> {
   app.post(
     '/v1/leads/:leadId/ai-insights',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('leads:edit'),
       schema: { tags: ['IA'], summary: 'Enfileira análise assistiva de IA' },
     },
     async (request, reply) => {
@@ -53,7 +53,7 @@ export async function registerAiRoutes(app: FastifyInstance): Promise<void> {
   app.patch(
     '/v1/conversations/:conversationId/ai',
     {
-      preHandler: app.requireRole(['admin', 'manager']),
+      preHandler: app.requirePermission('conversations:manage_ai'),
       schema: { tags: ['IA'], summary: 'Define IA ativa ou silenciosa na conversa' },
     },
     async (request, reply) => {

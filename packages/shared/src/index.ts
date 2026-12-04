@@ -12,6 +12,97 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   sdr: 'SDR',
 }
 
+export const PERMISSIONS = [
+  'leads:view_all',
+  'leads:assign',
+  'leads:edit',
+  'conversations:view',
+  'conversations:send',
+  'conversations:manage_ai',
+  'cadences:view',
+  'cadences:manage',
+  'cadences:enroll',
+  'cadences:enroll_all',
+  'templates:view',
+  'templates:manage',
+  'reports:view',
+  'reports:export',
+  'users:view',
+  'users:manage',
+  'users:manage_sdr',
+  'whatsapp:view',
+  'whatsapp:manage',
+  'tenant:view',
+  'tenant:edit',
+  'appointments:view',
+  'appointments:manage',
+  'appointments:manage_all',
+  'notifications:view',
+  'dashboard:view',
+  'dev:simulate',
+] as const
+
+export type Permission = (typeof PERMISSIONS)[number]
+
+export const ROLE_PERMISSIONS = {
+  admin: PERMISSIONS,
+  manager: [
+    'leads:view_all',
+    'leads:assign',
+    'leads:edit',
+    'conversations:view',
+    'conversations:send',
+    'conversations:manage_ai',
+    'cadences:view',
+    'cadences:manage',
+    'cadences:enroll',
+    'cadences:enroll_all',
+    'templates:view',
+    'templates:manage',
+    'reports:view',
+    'reports:export',
+    'users:view',
+    'users:manage_sdr',
+    'whatsapp:view',
+    'tenant:view',
+    'appointments:view',
+    'appointments:manage',
+    'appointments:manage_all',
+    'notifications:view',
+    'dashboard:view',
+    'dev:simulate',
+  ],
+  sdr: [
+    'leads:view_all',
+    'leads:edit',
+    'conversations:view',
+    'conversations:send',
+    'cadences:view',
+    'cadences:enroll',
+    'templates:view',
+    'reports:view',
+    'whatsapp:view',
+    'tenant:view',
+    'appointments:view',
+    'appointments:manage',
+    'notifications:view',
+    'dashboard:view',
+    'dev:simulate',
+  ],
+} as const satisfies Record<UserRole, readonly Permission[]>
+
+type RoleSubject = UserRole | { role: UserRole } | null | undefined
+
+export function can(subject: RoleSubject, permission: Permission): boolean {
+  const role = typeof subject === 'string' ? subject : subject?.role
+  if (!role) return false
+
+  const permissions = ROLE_PERMISSIONS[role as UserRole] as readonly Permission[] | undefined
+  return permissions?.includes(permission) ?? false
+}
+
+export const canClient = can
+
 export const USER_STATUS_LABELS: Record<UserStatus, string> = {
   active: 'Ativo',
   disabled: 'Desativado',

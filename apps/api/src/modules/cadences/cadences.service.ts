@@ -33,6 +33,7 @@ import {
 import { recordAudit } from '../../lib/audit.js'
 import { describeEligibilityReason, getCadenceEligibility } from '../../lib/consent.js'
 import { AppError, notFound } from '../../lib/errors.js'
+import { can } from '../../lib/permissions.js'
 import { assertApprovedTemplates } from '../templates/templates.service.js'
 import { nextAllowedTime } from './business-hours.js'
 
@@ -56,12 +57,10 @@ function toIso(value: Date | null | undefined): string | null {
   return value ? value.toISOString() : null
 }
 
-function canManage(user: AuthUser): boolean {
-  return user.role === 'admin' || user.role === 'manager'
-}
-
 function canEnroll(user: AuthUser, ownerUserId: string | null): boolean {
-  return canManage(user) || (user.role === 'sdr' && ownerUserId === user.id)
+  return (
+    can(user, 'cadences:enroll_all') || (can(user, 'cadences:enroll') && ownerUserId === user.id)
+  )
 }
 
 async function loadCadence(
@@ -384,7 +383,7 @@ async function collectEligibility(
 ): Promise<CadenceEligibleLead[]> {
   const conditions = [eq(leads.tenantId, tenantId)]
 
-  if (context.user.role === 'sdr') {
+  if (!can(context.user, 'leads:view_all')) {
     conditions.push(eq(leads.ownerUserId, context.user.id))
   }
 
@@ -869,7 +868,7 @@ export async function listEnrollments(
     conditions.push(eq(cadenceEnrollments.status, filters.status))
   }
 
-  if (context.user.role === 'sdr') {
+  if (!can(context.user, 'leads:view_all')) {
     conditions.push(eq(leads.ownerUserId, context.user.id))
   }
 

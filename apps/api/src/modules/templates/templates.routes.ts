@@ -20,7 +20,7 @@ export async function registerTemplateRoutes(app: FastifyInstance): Promise<void
   app.get(
     '/v1/templates',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('templates:view'),
       schema: {
         tags: ['Templates'],
         summary: 'Lista os templates de mensagem da clínica',
@@ -36,7 +36,7 @@ export async function registerTemplateRoutes(app: FastifyInstance): Promise<void
   app.post(
     '/v1/templates',
     {
-      preHandler: app.requireRole(['admin', 'manager']),
+      preHandler: app.requirePermission('templates:manage'),
       schema: {
         tags: ['Templates'],
         summary: 'Cria um template em rascunho',
@@ -53,7 +53,7 @@ export async function registerTemplateRoutes(app: FastifyInstance): Promise<void
   app.get(
     '/v1/templates/:templateId',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('templates:view'),
       schema: {
         tags: ['Templates'],
         summary: 'Detalha um template',
@@ -69,7 +69,7 @@ export async function registerTemplateRoutes(app: FastifyInstance): Promise<void
   app.patch(
     '/v1/templates/:templateId',
     {
-      preHandler: app.requireRole(['admin', 'manager']),
+      preHandler: app.requirePermission('templates:manage'),
       schema: {
         tags: ['Templates'],
         summary: 'Atualiza um template e seu status',

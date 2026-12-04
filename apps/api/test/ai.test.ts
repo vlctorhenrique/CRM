@@ -220,12 +220,12 @@ describe('IA assistiva', () => {
       ),
     ).rejects.toMatchObject({ statusCode: 409, code: 'AI_DISABLED' })
 
-    const hidden = await context.app.inject({
+    const visible = await context.app.inject({
       method: 'GET',
       url: `/v1/leads/${leadId}/ai-insights`,
       headers: { cookie: sdrCookie },
     })
-    expect(hidden.statusCode).toBe(404)
+    expect(visible.statusCode).toBe(200)
 
     const unused = await context.db
       .select()

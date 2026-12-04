@@ -30,7 +30,7 @@ export async function registerWhatsAppRoutes(app: FastifyInstance): Promise<void
   app.get(
     '/v1/whatsapp/accounts',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('whatsapp:view'),
       schema: {
         tags: ['WhatsApp'],
         summary: 'Lista os números de WhatsApp da clínica',
@@ -46,7 +46,7 @@ export async function registerWhatsAppRoutes(app: FastifyInstance): Promise<void
   app.post(
     '/v1/whatsapp/accounts',
     {
-      preHandler: app.requireRole(['admin']),
+      preHandler: app.requirePermission('whatsapp:manage'),
       schema: {
         tags: ['WhatsApp'],
         summary: 'Cadastra um número de WhatsApp',
@@ -70,7 +70,7 @@ export async function registerWhatsAppRoutes(app: FastifyInstance): Promise<void
   app.patch(
     '/v1/whatsapp/accounts/:accountId',
     {
-      preHandler: app.requireRole(['admin']),
+      preHandler: app.requirePermission('whatsapp:manage'),
       schema: {
         tags: ['WhatsApp'],
         summary: 'Atualiza um número de WhatsApp',
@@ -96,7 +96,7 @@ export async function registerWhatsAppRoutes(app: FastifyInstance): Promise<void
   app.post(
     '/v1/whatsapp/accounts/:accountId/deactivate',
     {
-      preHandler: app.requireRole(['admin']),
+      preHandler: app.requirePermission('whatsapp:manage'),
       schema: {
         tags: ['WhatsApp'],
         summary: 'Desativa um número de WhatsApp mantendo o histórico',
@@ -120,7 +120,7 @@ export async function registerWhatsAppRoutes(app: FastifyInstance): Promise<void
   app.get(
     '/v1/whatsapp/account',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('whatsapp:view'),
       schema: {
         tags: ['WhatsApp'],
         summary: 'Consulta o número principal de WhatsApp (deprecated)',
@@ -137,7 +137,7 @@ export async function registerWhatsAppRoutes(app: FastifyInstance): Promise<void
   app.patch(
     '/v1/whatsapp/account',
     {
-      preHandler: app.requireRole(['admin']),
+      preHandler: app.requirePermission('whatsapp:manage'),
       schema: {
         tags: ['WhatsApp'],
         summary: 'Atualiza o número principal de WhatsApp (deprecated)',

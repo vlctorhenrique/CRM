@@ -9,6 +9,7 @@ import {
   messages,
   whatsappAccounts,
 } from '../../db/schema/index.js'
+import { can } from '../../lib/permissions.js'
 
 interface ReportContext {
   user: AuthUser
@@ -23,7 +24,7 @@ function periodBounds(filters: ListReportsQuery) {
 }
 
 function ownerFilter(context: ReportContext, filters: ListReportsQuery): string | undefined {
-  return context.user.role === 'sdr' ? context.user.id : filters.ownerUserId
+  return can(context.user, 'leads:view_all') ? filters.ownerUserId : context.user.id
 }
 
 function accountConditions(filters: ListReportsQuery): SQL[] {

@@ -2,6 +2,7 @@ import type { AuthUser, ConversationListResponse, ConversationView } from '@crm/
 import { and, count, desc, eq } from 'drizzle-orm'
 import type { AppDatabase } from '../../db/client.js'
 import { conversations, leads, users, whatsappAccounts } from '../../db/schema/index.js'
+import { can } from '../../lib/permissions.js'
 
 function toIso(value: Date | null): string | null {
   return value ? value.toISOString() : null
@@ -20,7 +21,7 @@ export async function listConversations(
 ): Promise<ConversationListResponse> {
   const conditions = [eq(conversations.tenantId, tenantId)]
 
-  if (user.role === 'sdr') {
+  if (!can(user, 'leads:view_all')) {
     conditions.push(eq(leads.ownerUserId, user.id))
   }
 

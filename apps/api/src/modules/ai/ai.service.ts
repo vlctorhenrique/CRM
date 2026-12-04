@@ -5,6 +5,7 @@ import type { AppConfig } from '../../config/env.js'
 import type { AppDatabase } from '../../db/client.js'
 import { aiInsights, conversations, leads, messages, notifications } from '../../db/schema/index.js'
 import { AppError, notFound } from '../../lib/errors.js'
+import { can } from '../../lib/permissions.js'
 import {
   AI_MESSAGE_CLASSIFICATIONS,
   type AiMessageClassification,
@@ -30,10 +31,6 @@ function toView(row: typeof aiInsights.$inferSelect): AiInsightView {
   }
 }
 
-function canManage(user: AuthUser): boolean {
-  return user.role === 'admin' || user.role === 'manager'
-}
-
 export async function listAiInsights(
   db: AppDatabase,
   context: AiContext,
@@ -41,12 +38,12 @@ export async function listAiInsights(
   leadId: string,
 ): Promise<AiInsightView[]> {
   const [lead] = await db
-    .select({ ownerUserId: leads.ownerUserId })
+    .select({ id: leads.id })
     .from(leads)
     .where(and(eq(leads.id, leadId), eq(leads.tenantId, tenantId)))
     .limit(1)
 
-  if (!lead || (!canManage(context.user) && lead.ownerUserId !== context.user.id)) {
+  if (!lead || !can(context.user, 'leads:view_all')) {
     throw notFound('Lead não encontrado.')
   }
 
@@ -74,12 +71,12 @@ export async function enqueueAiInsight(
   }
 
   const [lead] = await db
-    .select({ ownerUserId: leads.ownerUserId })
+    .select({ id: leads.id })
     .from(leads)
     .where(and(eq(leads.id, leadId), eq(leads.tenantId, tenantId)))
     .limit(1)
 
-  if (!lead || (!canManage(context.user) && lead.ownerUserId !== context.user.id)) {
+  if (!lead || !can(context.user, 'leads:edit')) {
     throw notFound('Lead não encontrado.')
   }
 
@@ -419,7 +416,7 @@ export async function setConversationAi(
   conversationId: string,
   enabled: boolean,
 ): Promise<{ conversationId: string; aiEnabled: boolean }> {
-  if (!canManage(context.user)) {
+  if (!can(context.user, 'conversations:manage_ai')) {
     throw new AppError(403, 'FORBIDDEN', 'Apenas administradores e gerentes podem alterar IA.')
   }
 

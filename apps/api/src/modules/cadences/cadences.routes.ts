@@ -71,7 +71,7 @@ export async function registerCadenceRoutes(app: FastifyInstance): Promise<void>
   app.get(
     '/v1/cadences',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('cadences:view'),
       schema: { tags: ['Cadências'], summary: 'Lista cadências da clínica' },
     },
     async (request, reply) => {
@@ -84,7 +84,7 @@ export async function registerCadenceRoutes(app: FastifyInstance): Promise<void>
   app.post(
     '/v1/cadences',
     {
-      preHandler: app.requireRole(['admin', 'manager']),
+      preHandler: app.requirePermission('cadences:manage'),
       schema: { tags: ['Cadências'], summary: 'Cria uma cadência em rascunho' },
     },
     async (request, reply) => {
@@ -104,7 +104,7 @@ export async function registerCadenceRoutes(app: FastifyInstance): Promise<void>
   app.get(
     '/v1/cadences/:cadenceId',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('cadences:view'),
       schema: { tags: ['Cadências'], summary: 'Detalha uma cadência' },
     },
     async (request, reply) => {
@@ -117,7 +117,7 @@ export async function registerCadenceRoutes(app: FastifyInstance): Promise<void>
   app.patch(
     '/v1/cadences/:cadenceId',
     {
-      preHandler: app.requireRole(['admin', 'manager']),
+      preHandler: app.requirePermission('cadences:manage'),
       schema: { tags: ['Cadências'], summary: 'Atualiza uma cadência' },
     },
     async (request, reply) => {
@@ -139,7 +139,7 @@ export async function registerCadenceRoutes(app: FastifyInstance): Promise<void>
   app.post(
     '/v1/cadences/:cadenceId/enroll',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('cadences:enroll'),
       schema: { tags: ['Cadências'], summary: 'Inscreve um lead elegível na cadência' },
     },
     async (request, reply) => {
@@ -161,7 +161,7 @@ export async function registerCadenceRoutes(app: FastifyInstance): Promise<void>
   app.post(
     '/v1/cadences/:cadenceId/enroll-batch',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('cadences:enroll'),
       schema: { tags: ['Cadências'], summary: 'Prévia ou inscrição em lote de leads elegíveis' },
     },
     async (request, reply) => {
@@ -183,7 +183,7 @@ export async function registerCadenceRoutes(app: FastifyInstance): Promise<void>
   app.get(
     '/v1/cadence-eligible-leads',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('cadences:enroll'),
       schema: { tags: ['Cadências'], summary: 'Lista leads elegíveis para seleção' },
     },
     async (request, reply) => {
@@ -198,7 +198,7 @@ export async function registerCadenceRoutes(app: FastifyInstance): Promise<void>
   app.get(
     '/v1/cadence-enrollments',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('cadences:view'),
       schema: { tags: ['Cadências'], summary: 'Lista inscrições em cadências' },
     },
     async (request, reply) => {
@@ -211,7 +211,7 @@ export async function registerCadenceRoutes(app: FastifyInstance): Promise<void>
   app.patch(
     '/v1/cadence-enrollments/:enrollmentId',
     {
-      preHandler: app.requireRole(['admin', 'manager']),
+      preHandler: app.requirePermission('cadences:manage'),
       schema: { tags: ['Cadências'], summary: 'Pausa, retoma ou cancela uma inscrição' },
     },
     async (request, reply) => {

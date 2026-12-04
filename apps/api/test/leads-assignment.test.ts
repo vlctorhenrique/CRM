@@ -55,14 +55,14 @@ describe('fila de atribuição e consentimento', () => {
     await context.close()
   })
 
-  it('lista próprios leads e não atribuídos para SDR', async () => {
+  it('lista todos os leads para SDR', async () => {
     const all = await context.app.inject({
       method: 'GET',
       url: '/v1/leads',
       headers: { cookie: sdrCookie },
     })
     expect(all.statusCode).toBe(200)
-    expect(all.json().total).toBe(2)
+    expect(all.json().total).toBe(3)
 
     const mine = await context.app.inject({
       method: 'GET',
@@ -111,7 +111,8 @@ describe('fila de atribuição e consentimento', () => {
       url: `/v1/leads/${ownId}/release`,
       headers: { cookie: otherCookie },
     })
-    expect(forbidden.statusCode).toBe(404)
+    expect(forbidden.statusCode).toBe(403)
+    expect(forbidden.json().error.code).toBe('FORBIDDEN')
 
     const released = await context.app.inject({
       method: 'POST',

@@ -12,7 +12,7 @@ export async function registerNotificationRoutes(app: FastifyInstance): Promise<
   app.get(
     '/v1/notifications',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('notifications:view'),
       schema: {
         tags: ['Notificações'],
         summary: 'Lista as notificações do usuário',
@@ -28,7 +28,7 @@ export async function registerNotificationRoutes(app: FastifyInstance): Promise<
   app.get(
     '/v1/notifications/unread-count',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('notifications:view'),
       schema: {
         tags: ['Notificações'],
         summary: 'Conta notificações não lidas',
@@ -44,7 +44,7 @@ export async function registerNotificationRoutes(app: FastifyInstance): Promise<
   app.post(
     '/v1/notifications/read',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('notifications:view'),
       schema: {
         tags: ['Notificações'],
         summary: 'Marca notificações como lidas',

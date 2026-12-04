@@ -1,4 +1,5 @@
 import {
+  canClient,
   LEAD_SOURCE_LABELS,
   LEAD_STATUS_LABELS,
   LEAD_STATUSES,
@@ -104,7 +105,7 @@ export default async function LeadsPage({
 
   if (!session) return null
 
-  const canAssign = session.user.role === 'admin' || session.user.role === 'manager'
+  const canAssign = canClient(session.user, 'leads:assign')
   const hasFilters =
     search.length > 0 ||
     status !== undefined ||

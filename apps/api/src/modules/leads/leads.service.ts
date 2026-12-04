@@ -22,6 +22,7 @@ import { conversations, leads, messages, users, whatsappAccounts } from '../../d
 import { recordAudit } from '../../lib/audit.js'
 import { type ConsentEvent, recordConsentEvent } from '../../lib/consent.js'
 import { AppError, forbidden, notFound } from '../../lib/errors.js'
+import { can } from '../../lib/permissions.js'
 import { sendWhatsAppText } from '../whatsapp/whatsapp.client.js'
 
 export interface AuditMetadata {
@@ -56,15 +57,15 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 function canManageAssignment(user: AuthUser): boolean {
-  return user.role === 'admin' || user.role === 'manager'
+  return can(user, 'leads:assign')
 }
 
-function leadIsVisible(user: AuthUser, ownerUserId: string | null): boolean {
-  return user.role !== 'sdr' || ownerUserId === null || ownerUserId === user.id
+function leadIsVisible(user: AuthUser, _ownerUserId: string | null): boolean {
+  return can(user, 'leads:view_all')
 }
 
 function canModifyLead(user: AuthUser, ownerUserId: string | null): boolean {
-  return user.role !== 'sdr' || ownerUserId === user.id
+  return can(user, 'leads:assign') || ownerUserId === user.id
 }
 
 async function assertOwnerExists(
@@ -291,11 +292,8 @@ export async function listLeads(
     conditions.push(eq(leads.ownerUserId, context.user.id))
   } else if (assignment === 'unassigned') {
     conditions.push(isNull(leads.ownerUserId))
-  } else if (context.user.role === 'sdr') {
-    const visible = or(eq(leads.ownerUserId, context.user.id), isNull(leads.ownerUserId))
-    if (visible) {
-      conditions.push(visible)
-    }
+  } else if (!can(context.user, 'leads:view_all')) {
+    conditions.push(eq(leads.ownerUserId, context.user.id))
   }
 
   if (filters.status) {
@@ -453,7 +451,7 @@ export async function createLead(
 
   let ownerUserId = input.ownerUserId ?? null
 
-  if (context.user.role === 'sdr') {
+  if (!can(context.user, 'leads:assign')) {
     ownerUserId = context.user.id
   } else if (ownerUserId) {
     await assertOwnerExists(db, tenantId, ownerUserId)
@@ -718,6 +716,10 @@ export async function releaseLead(
 
   if (row.lead.ownerUserId === null) {
     return toLeadDetail(row, await findConversationRow(db, tenantId, leadId))
+  }
+
+  if (!can(context.user, 'leads:assign') && row.lead.ownerUserId !== context.user.id) {
+    throw forbidden('Apenas o responsável ou a gestão podem liberar este lead.')
   }
 
   const now = new Date()

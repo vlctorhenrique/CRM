@@ -1,4 +1,4 @@
-import type { AuthUser, TenantSummary, UserRole } from '@crm/shared'
+import type { AuthUser, Permission, TenantSummary } from '@crm/shared'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import type { Redis } from 'ioredis'
 import type { AppConfig } from '../config/env.js'
@@ -20,8 +20,8 @@ declare module 'fastify' {
     db: AppDatabase
     redis: Redis | null
     authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>
-    requireRole: (
-      roles: readonly UserRole[],
+    requirePermission: (
+      permission: Permission,
     ) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>
   }
 }

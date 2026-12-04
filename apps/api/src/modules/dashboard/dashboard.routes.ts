@@ -6,7 +6,7 @@ export async function registerDashboardRoutes(app: FastifyInstance): Promise<voi
   app.get(
     '/v1/dashboard/summary',
     {
-      preHandler: app.authenticate,
+      preHandler: app.requirePermission('dashboard:view'),
       schema: {
         tags: ['Dashboard'],
         summary: 'Resumo comercial do período recente',
