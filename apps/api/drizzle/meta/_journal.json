@@ -64,6 +64,13 @@
       "when": 1796350140180,
       "tag": "0008_freezing_bucky",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796351975813,
+      "tag": "0009_high_squirrel_girl",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, isNull, lt, lte, or } from 'drizzle-orm'
+import { and, count, desc, eq, gte, inArray, isNull, lt, lte, or } from 'drizzle-orm'
 import type { AppConfig } from '../../config/env.js'
 import type { AppDatabase } from '../../db/client.js'
 import {
@@ -78,6 +78,18 @@ async function markTaskCancelled(
   await db
     .update(cadenceTasks)
     .set({ status: 'cancelled', error: reason, lockedAt: null, updatedAt: now })
+    .where(eq(cadenceTasks.id, taskId))
+}
+
+async function deferTask(
+  db: AppDatabase,
+  taskId: string,
+  scheduledAt: Date,
+  now: Date,
+): Promise<void> {
+  await db
+    .update(cadenceTasks)
+    .set({ status: 'pending', scheduledAt, lockedAt: null, updatedAt: now })
     .where(eq(cadenceTasks.id, taskId))
 }
 
@@ -365,10 +377,69 @@ export async function processCadenceDueTasks(
 
     if (!isWithinBusinessHours(now, tenant.businessHours, tenant.timezone)) {
       const nextAt = nextAllowedTime(now, tenant.businessHours, tenant.timezone)
-      await db
-        .update(cadenceTasks)
-        .set({ status: 'pending', scheduledAt: nextAt, lockedAt: null, updatedAt: now })
-        .where(eq(cadenceTasks.id, locked.id))
+      await deferTask(db, locked.id, nextAt, now)
+      continue
+    }
+
+    const [lastAutomatic] = await db
+      .select({ createdAt: messages.createdAt })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.tenantId, locked.tenantId),
+          eq(messages.leadId, locked.leadId),
+          eq(messages.direction, 'outbound'),
+          isNull(messages.senderUserId),
+          inArray(messages.status, ['sent', 'delivered', 'read']),
+        ),
+      )
+      .orderBy(desc(messages.createdAt))
+      .limit(1)
+
+    let nextFrequencyAt: Date | null = null
+
+    if (tenant.minHoursBetweenAutomaticMessages > 0 && lastAutomatic) {
+      const earliest = new Date(
+        lastAutomatic.createdAt.getTime() +
+          tenant.minHoursBetweenAutomaticMessages * 60 * 60 * 1000,
+      )
+
+      if (earliest.getTime() > now.getTime()) {
+        nextFrequencyAt = nextAllowedTime(earliest, tenant.businessHours, tenant.timezone)
+      }
+    }
+
+    const { start: dayStart, end: dayEnd } = getZonedDayBounds(now, tenant.timezone)
+    const [automatedTemplates] = await db
+      .select({ total: count() })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.tenantId, locked.tenantId),
+          eq(messages.leadId, locked.leadId),
+          eq(messages.direction, 'outbound'),
+          eq(messages.type, 'template'),
+          isNull(messages.senderUserId),
+          inArray(messages.status, ['sent', 'delivered', 'read']),
+          gte(messages.createdAt, dayStart),
+          lt(messages.createdAt, dayEnd),
+        ),
+      )
+
+    if (Number(automatedTemplates?.total ?? 0) >= tenant.maxTemplateMessagesPerLeadPerDay) {
+      const nextDayAt = nextAllowedTime(
+        new Date(dayEnd.getTime() + 1000),
+        tenant.businessHours,
+        tenant.timezone,
+      )
+
+      if (!nextFrequencyAt || nextDayAt.getTime() > nextFrequencyAt.getTime()) {
+        nextFrequencyAt = nextDayAt
+      }
+    }
+
+    if (nextFrequencyAt) {
+      await deferTask(db, locked.id, nextFrequencyAt, now)
       continue
     }
 

@@ -68,6 +68,8 @@ export async function login(
         slug: tenants.slug,
         timezone: tenants.timezone,
         businessHours: tenants.businessHours,
+        maxTemplateMessagesPerLeadPerDay: tenants.maxTemplateMessagesPerLeadPerDay,
+        minHoursBetweenAutomaticMessages: tenants.minHoursBetweenAutomaticMessages,
         isActive: tenants.isActive,
       },
     })
@@ -167,6 +169,8 @@ export async function refreshSession(
         slug: tenants.slug,
         timezone: tenants.timezone,
         businessHours: tenants.businessHours,
+        maxTemplateMessagesPerLeadPerDay: tenants.maxTemplateMessagesPerLeadPerDay,
+        minHoursBetweenAutomaticMessages: tenants.minHoursBetweenAutomaticMessages,
         isActive: tenants.isActive,
       },
       refresh: {
