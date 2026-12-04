@@ -509,6 +509,7 @@ export const MESSAGE_TYPES = [
   'button',
   'interactive',
   'reaction',
+  'template',
   'other',
 ] as const
 
@@ -526,6 +527,7 @@ export const MESSAGE_TYPE_LABELS: Record<MessageType, string> = {
   button: 'Botão',
   interactive: 'Resposta interativa',
   reaction: 'Reação',
+  template: 'Template',
   other: 'Outro',
 }
 

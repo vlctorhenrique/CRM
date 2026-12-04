@@ -350,25 +350,97 @@ export async function syncMetaTemplates(
   return { synced, unlinked }
 }
 
+export interface TemplateReadinessIssue {
+  templateId: string
+  name: string | null
+  status: TemplateStatus | null
+  reason: 'missing' | 'not_approved' | 'not_linked'
+}
+
+async function findTemplateReadinessIssues(
+  db: AppDatabase,
+  tenantId: string,
+  templateIds: string[],
+  requireMetaLink: boolean,
+): Promise<TemplateReadinessIssue[]> {
+  const uniqueIds = [...new Set(templateIds)]
+
+  if (uniqueIds.length === 0) {
+    return []
+  }
+
+  const rows = await db
+    .select({
+      id: messageTemplates.id,
+      name: messageTemplates.name,
+      status: messageTemplates.status,
+      metaTemplateName: messageTemplates.metaTemplateName,
+    })
+    .from(messageTemplates)
+    .where(and(eq(messageTemplates.tenantId, tenantId), inArray(messageTemplates.id, uniqueIds)))
+  const byId = new Map(rows.map((row) => [row.id, row]))
+  const issues: TemplateReadinessIssue[] = []
+
+  for (const templateId of uniqueIds) {
+    const row = byId.get(templateId)
+
+    if (!row) {
+      issues.push({ templateId, name: null, status: null, reason: 'missing' })
+      continue
+    }
+
+    if (row.status !== 'approved') {
+      issues.push({
+        templateId,
+        name: row.name,
+        status: row.status,
+        reason: 'not_approved',
+      })
+      continue
+    }
+
+    if (requireMetaLink && !row.metaTemplateName) {
+      issues.push({
+        templateId,
+        name: row.name,
+        status: row.status,
+        reason: 'not_linked',
+      })
+    }
+  }
+
+  return issues
+}
+
 export async function assertApprovedTemplates(
   db: AppDatabase,
   tenantId: string,
   templateIds: string[],
 ): Promise<void> {
-  if (templateIds.length === 0) {
-    return
-  }
+  const issues = await findTemplateReadinessIssues(db, tenantId, templateIds, false)
 
-  const rows = await db
-    .select({ id: messageTemplates.id, status: messageTemplates.status })
-    .from(messageTemplates)
-    .where(and(eq(messageTemplates.tenantId, tenantId), inArray(messageTemplates.id, templateIds)))
-
-  if (rows.length !== templateIds.length || rows.some((row) => row.status !== 'approved')) {
+  if (issues.length > 0) {
     throw new AppError(
       409,
       'TEMPLATE_NOT_APPROVED',
       'Todos os passos da cadência exigem templates aprovados existentes.',
+    )
+  }
+}
+
+export async function assertEnrollmentTemplates(
+  db: AppDatabase,
+  tenantId: string,
+  templateIds: string[],
+): Promise<void> {
+  const issues = await findTemplateReadinessIssues(db, tenantId, templateIds, true)
+
+  if (issues.length > 0) {
+    throw new AppError(
+      422,
+      'TEMPLATE_NOT_APPROVED',
+      'Todos os passos da cadência exigem templates aprovados e vinculados à Meta.',
+      { templates: issues },
     )
   }
 }
