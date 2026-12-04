@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { AppConfig } from '../../config/env.js'
 import type { AppDatabase } from '../../db/client.js'
 import {
+  cadenceTasks,
   conversations,
   leads,
   messages,
@@ -17,6 +18,14 @@ import { recordConsentEvent } from '../../lib/consent.js'
 import { AppError } from '../../lib/errors.js'
 import { handleInboundAi } from '../ai/ai.hooks.js'
 import { handleInboundCadenceEffects } from '../cadences/cadence.hooks.js'
+import {
+  applyPermanentFailure,
+  classifyWhatsAppError,
+  describeWhatsAppFailure,
+  nextDayRetryAt,
+  notifyAccountFailureSpike,
+  rescheduleTask,
+} from './failure.service.js'
 import { sendWhatsAppText } from './whatsapp.client.js'
 
 const messageSchema = z
@@ -651,6 +660,7 @@ async function processInboundMessage(
     providerMessageId: sendResult.providerMessageId,
     body: initialMessage,
     senderUserId: null,
+    errorCode: sendResult.errorCode,
     errorMessage: sendResult.errorMessage,
     providerTimestamp: new Date(),
     createdAt: new Date(),
@@ -723,6 +733,11 @@ async function processStatusUpdate(
     return true
   }
 
+  const now = new Date()
+  const errorCode =
+    nextStatus === 'failed'
+      ? (status.errors?.find((error) => error.code !== undefined)?.code ?? null)
+      : null
   const errorMessage =
     nextStatus === 'failed'
       ? status.errors
@@ -735,10 +750,74 @@ async function processStatusUpdate(
     .update(messages)
     .set({
       status: nextStatus,
+      errorCode,
       errorMessage,
-      updatedAt: new Date(),
+      updatedAt: now,
     })
     .where(eq(messages.id, message.id))
+
+  if (nextStatus === 'failed') {
+    const [task] = await db
+      .select()
+      .from(cadenceTasks)
+      .where(
+        and(
+          eq(cadenceTasks.tenantId, account.tenantId),
+          eq(cadenceTasks.providerMessageId, status.id),
+        ),
+      )
+      .limit(1)
+
+    if (task && task.status !== 'cancelled' && task.status !== 'failed') {
+      const reason = describeWhatsAppFailure(errorCode, errorMessage)
+      const failureKind = classifyWhatsAppError(errorCode)
+
+      if (failureKind === 'permanent') {
+        await applyPermanentFailure(db, {
+          tenantId: account.tenantId,
+          leadId: message.leadId,
+          enrollmentId: task.enrollmentId,
+          taskId: task.id,
+          reason,
+          now,
+        })
+        await notifyAccountFailureSpike(db, account, now)
+      } else if (failureKind === 'throttled') {
+        await rescheduleTask(db, {
+          tenantId: account.tenantId,
+          taskId: task.id,
+          nextAttemptAt: nextDayRetryAt(now),
+          error: reason,
+          now,
+        })
+      } else {
+        const attempts = task.attempts + 1
+
+        if (attempts >= task.maxAttempts) {
+          await db
+            .update(cadenceTasks)
+            .set({
+              status: 'failed',
+              attempts,
+              error: reason.slice(0, 500),
+              lockedAt: null,
+              nextAttemptAt: null,
+              updatedAt: now,
+            })
+            .where(eq(cadenceTasks.id, task.id))
+        } else {
+          await rescheduleTask(db, {
+            tenantId: account.tenantId,
+            taskId: task.id,
+            nextAttemptAt: new Date(now.getTime() + 5 * 60 * 1000),
+            error: reason,
+            now,
+            attempts,
+          })
+        }
+      }
+    }
+  }
 
   return true
 }

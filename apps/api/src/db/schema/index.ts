@@ -265,6 +265,7 @@ export const messages = pgTable(
     providerMessageId: text('provider_message_id'),
     body: text('body'),
     senderUserId: uuid('sender_user_id').references(() => users.id, { onDelete: 'set null' }),
+    errorCode: integer('error_code'),
     errorMessage: text('error_message'),
     providerTimestamp: timestamp('provider_timestamp', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

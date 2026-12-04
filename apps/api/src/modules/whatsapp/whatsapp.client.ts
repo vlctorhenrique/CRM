@@ -6,6 +6,7 @@ import { decryptSecret } from '../../lib/secret-box.js'
 export interface WhatsAppSendResult {
   providerMessageId: string | null
   status: 'sent' | 'failed'
+  errorCode: number | null
   errorMessage: string | null
   dryRun: boolean
 }
@@ -54,6 +55,7 @@ export async function sendWhatsAppText(
     return {
       providerMessageId: null,
       status: 'failed',
+      errorCode: null,
       errorMessage: 'Envio pelo WhatsApp está desabilitado neste ambiente.',
       dryRun: false,
     }
@@ -63,6 +65,7 @@ export async function sendWhatsAppText(
     return {
       providerMessageId: `dry-run-${randomUUID()}`,
       status: 'sent',
+      errorCode: null,
       errorMessage: null,
       dryRun: true,
     }
@@ -76,6 +79,7 @@ export async function sendWhatsAppText(
     return {
       providerMessageId: null,
       status: 'failed',
+      errorCode: null,
       errorMessage: truncateError(
         error instanceof Error ? error.message : 'Token de acesso do WhatsApp não configurado.',
       ),
@@ -107,12 +111,14 @@ export async function sendWhatsAppText(
 
     if (!response.ok) {
       let message = `A Cloud API respondeu com status ${response.status}.`
+      let errorCode: number | null = null
 
       try {
         const payload = (await response.json()) as GraphErrorBody
         if (payload.error?.message) {
           message = payload.error.message
         }
+        errorCode = payload.error?.code ?? null
       } catch {
         message = `A Cloud API respondeu com status ${response.status}.`
       }
@@ -120,6 +126,7 @@ export async function sendWhatsAppText(
       return {
         providerMessageId: null,
         status: 'failed',
+        errorCode,
         errorMessage: truncateError(message),
         dryRun: false,
       }
@@ -132,6 +139,7 @@ export async function sendWhatsAppText(
     return {
       providerMessageId: payload.messages?.[0]?.id ?? null,
       status: 'sent',
+      errorCode: null,
       errorMessage: null,
       dryRun: false,
     }
@@ -139,6 +147,7 @@ export async function sendWhatsAppText(
     return {
       providerMessageId: null,
       status: 'failed',
+      errorCode: null,
       errorMessage: truncateError(
         error instanceof Error ? error.message : 'Falha ao contatar a Cloud API.',
       ),
@@ -163,6 +172,7 @@ export async function sendWhatsAppTemplate(
     return {
       providerMessageId: null,
       status: 'failed',
+      errorCode: null,
       errorMessage: 'Envio pelo WhatsApp está desabilitado neste ambiente.',
       dryRun: false,
     }
@@ -172,6 +182,7 @@ export async function sendWhatsAppTemplate(
     return {
       providerMessageId: `dry-run-${randomUUID()}`,
       status: 'sent',
+      errorCode: null,
       errorMessage: null,
       dryRun: true,
     }
@@ -185,6 +196,7 @@ export async function sendWhatsAppTemplate(
     return {
       providerMessageId: null,
       status: 'failed',
+      errorCode: null,
       errorMessage: truncateError(
         error instanceof Error ? error.message : 'Token de acesso do WhatsApp não configurado.',
       ),
@@ -226,12 +238,14 @@ export async function sendWhatsAppTemplate(
 
     if (!response.ok) {
       let message = `A Cloud API respondeu com status ${response.status}.`
+      let errorCode: number | null = null
 
       try {
         const payload = (await response.json()) as GraphErrorBody
         if (payload.error?.message) {
           message = payload.error.message
         }
+        errorCode = payload.error?.code ?? null
       } catch {
         message = `A Cloud API respondeu com status ${response.status}.`
       }
@@ -239,6 +253,7 @@ export async function sendWhatsAppTemplate(
       return {
         providerMessageId: null,
         status: 'failed',
+        errorCode,
         errorMessage: truncateError(message),
         dryRun: false,
       }
@@ -251,6 +266,7 @@ export async function sendWhatsAppTemplate(
     return {
       providerMessageId: payload.messages?.[0]?.id ?? null,
       status: 'sent',
+      errorCode: null,
       errorMessage: null,
       dryRun: false,
     }
@@ -258,6 +274,7 @@ export async function sendWhatsAppTemplate(
     return {
       providerMessageId: null,
       status: 'failed',
+      errorCode: null,
       errorMessage: truncateError(
         error instanceof Error ? error.message : 'Falha ao contatar a Cloud API.',
       ),
