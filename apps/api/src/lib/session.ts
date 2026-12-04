@@ -23,6 +23,8 @@ export interface TenantShape {
   slug: string
   timezone: string
   businessHours: BusinessHours
+  maxTemplateMessagesPerLeadPerDay: number
+  minHoursBetweenAutomaticMessages: number
   isActive: boolean
 }
 
@@ -45,6 +47,8 @@ export function toTenantSummary(tenant: TenantShape): TenantSummary {
     slug: tenant.slug,
     timezone: tenant.timezone,
     businessHours: tenant.businessHours,
+    maxTemplateMessagesPerLeadPerDay: tenant.maxTemplateMessagesPerLeadPerDay,
+    minHoursBetweenAutomaticMessages: tenant.minHoursBetweenAutomaticMessages,
     isActive: tenant.isActive,
   }
 }

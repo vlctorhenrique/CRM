@@ -1,0 +1,2 @@
+ALTER TABLE "tenants" ADD COLUMN "max_template_messages_per_lead_per_day" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "tenants" ADD COLUMN "min_hours_between_automatic_messages" integer DEFAULT 24 NOT NULL;

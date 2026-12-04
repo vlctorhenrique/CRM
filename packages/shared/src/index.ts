@@ -219,6 +219,13 @@ export const updateTenantSchema = z
     name: z.string().trim().min(2).max(120).optional(),
     timezone: z.string().trim().min(1).max(64).optional(),
     businessHours: businessHoursSchema.optional(),
+    maxTemplateMessagesPerLeadPerDay: z.coerce.number().int().min(1).max(50).optional(),
+    minHoursBetweenAutomaticMessages: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(24 * 30)
+      .optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Informe ao menos um campo para atualizar',
@@ -242,6 +249,8 @@ export interface TenantSummary {
   slug: string
   timezone: string
   businessHours: BusinessHours
+  maxTemplateMessagesPerLeadPerDay: number
+  minHoursBetweenAutomaticMessages: number
   isActive: boolean
 }
 

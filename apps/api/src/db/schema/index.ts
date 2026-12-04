@@ -66,6 +66,12 @@ export const tenants = pgTable(
     slug: text('slug').notNull(),
     timezone: text('timezone').notNull(),
     businessHours: jsonb('business_hours').$type<BusinessHours>().notNull(),
+    maxTemplateMessagesPerLeadPerDay: integer('max_template_messages_per_lead_per_day')
+      .notNull()
+      .default(1),
+    minHoursBetweenAutomaticMessages: integer('min_hours_between_automatic_messages')
+      .notNull()
+      .default(24),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

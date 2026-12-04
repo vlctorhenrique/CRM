@@ -53,6 +53,14 @@ export async function updateCurrentTenant(
     changes.businessHours = input.businessHours
   }
 
+  if (input.maxTemplateMessagesPerLeadPerDay !== undefined) {
+    changes.maxTemplateMessagesPerLeadPerDay = input.maxTemplateMessagesPerLeadPerDay
+  }
+
+  if (input.minHoursBetweenAutomaticMessages !== undefined) {
+    changes.minHoursBetweenAutomaticMessages = input.minHoursBetweenAutomaticMessages
+  }
+
   const [updated] = await db
     .update(tenants)
     .set(changes)
