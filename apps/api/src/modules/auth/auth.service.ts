@@ -75,6 +75,7 @@ export async function login(
         consentNoLabel: tenants.consentNoLabel,
         consentTextVersion: tenants.consentTextVersion,
         consentFlowEnabled: tenants.consentFlowEnabled,
+        consentConfirmationEnabled: tenants.consentConfirmationEnabled,
         isActive: tenants.isActive,
       },
     })
@@ -181,6 +182,7 @@ export async function refreshSession(
         consentNoLabel: tenants.consentNoLabel,
         consentTextVersion: tenants.consentTextVersion,
         consentFlowEnabled: tenants.consentFlowEnabled,
+        consentConfirmationEnabled: tenants.consentConfirmationEnabled,
         isActive: tenants.isActive,
       },
       refresh: {

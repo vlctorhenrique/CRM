@@ -54,6 +54,7 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
             consentNoLabel: tenants.consentNoLabel,
             consentTextVersion: tenants.consentTextVersion,
             consentFlowEnabled: tenants.consentFlowEnabled,
+            consentConfirmationEnabled: tenants.consentConfirmationEnabled,
             isActive: tenants.isActive,
           },
         })

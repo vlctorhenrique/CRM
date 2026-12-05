@@ -19,6 +19,7 @@ import { AppError } from '../../lib/errors.js'
 import { handleInboundAi } from '../ai/ai.hooks.js'
 import { handleInboundCadenceEffects } from '../cadences/cadence.hooks.js'
 import { sendConsentPromptIfNeeded } from './consent-prompt.service.js'
+import { handleInboundConsentResponse } from './consent-response.service.js'
 import {
   applyPermanentFailure,
   classifyWhatsAppError,
@@ -39,9 +40,17 @@ const messageSchema = z
     button: z.object({ text: z.string() }).optional(),
     interactive: z
       .object({
-        button_reply: z.object({ title: z.string() }).optional(),
-        list_reply: z.object({ title: z.string() }).optional(),
+        button_reply: z
+          .object({ id: z.string().min(1).optional(), title: z.string().optional() })
+          .optional(),
+        list_reply: z
+          .object({ id: z.string().min(1).optional(), title: z.string().optional() })
+          .optional(),
       })
+      .optional(),
+    context: z
+      .object({ id: z.string().min(1).optional(), from: z.string().optional() })
+      .passthrough()
       .optional(),
     image: z.object({ caption: z.string().optional() }).optional(),
     video: z.object({ caption: z.string().optional() }).optional(),
@@ -548,6 +557,9 @@ async function processInboundMessage(
   const preview = messagePreview(text, type)
   const now = new Date()
   const optOut = text ? isOptOutMessage(text) : false
+  const buttonId = message.interactive?.button_reply?.id ?? null
+  const buttonTitle = message.interactive?.button_reply?.title ?? null
+  const contextMessageId = message.context?.id ?? null
   const { lead, created } = await findOrCreateLead(db, {
     tenantId: account.tenantId,
     accountId: account.id,
@@ -591,6 +603,21 @@ async function processInboundMessage(
 
   if (!stored) {
     return
+  }
+
+  if (!optOut) {
+    await handleInboundConsentResponse(db, config, {
+      tenantId: account.tenantId,
+      lead,
+      conversationId: conversation.id,
+      account,
+      messageId: message.id,
+      text,
+      buttonId,
+      buttonTitle,
+      contextMessageId,
+      now,
+    })
   }
 
   await handleInboundCadenceEffects(db, account.tenantId, lead.id, now, optOut)

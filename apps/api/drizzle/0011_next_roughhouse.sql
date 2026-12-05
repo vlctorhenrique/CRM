@@ -1,0 +1,1 @@
+ALTER TABLE "tenants" ADD COLUMN "consent_confirmation_enabled" boolean DEFAULT true NOT NULL;
