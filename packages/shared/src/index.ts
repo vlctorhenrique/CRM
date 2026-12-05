@@ -226,6 +226,11 @@ export const updateTenantSchema = z
       .min(0)
       .max(24 * 30)
       .optional(),
+    consentPromptText: z.string().trim().min(20).max(1024).optional(),
+    consentYesLabel: z.string().trim().min(1).max(20).optional(),
+    consentNoLabel: z.string().trim().min(1).max(20).optional(),
+    consentTextVersion: z.string().trim().min(1).max(80).optional(),
+    consentFlowEnabled: z.boolean().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Informe ao menos um campo para atualizar',
@@ -251,6 +256,11 @@ export interface TenantSummary {
   businessHours: BusinessHours
   maxTemplateMessagesPerLeadPerDay: number
   minHoursBetweenAutomaticMessages: number
+  consentPromptText: string
+  consentYesLabel: string
+  consentNoLabel: string
+  consentTextVersion: string
+  consentFlowEnabled: boolean
   isActive: boolean
 }
 
@@ -384,6 +394,26 @@ export const CONSENT_STATUS_LABELS: Record<ConsentStatus, string> = {
 }
 
 export const DEFAULT_CONSENT_TEXT_VERSION = '2026-11-v1'
+
+export const CONSENT_PROMPT_STATUSES = [
+  'pending',
+  'accepted',
+  'declined',
+  'expired',
+  'failed',
+] as const
+
+export type ConsentPromptStatus = (typeof CONSENT_PROMPT_STATUSES)[number]
+
+export const DEFAULT_CONSENT_PROMPT_TEXT =
+  'A {{clinica}} pode te enviar mensagens sobre seu atendimento e nossos tratamentos por este WhatsApp? Você pode parar quando quiser, é só responder PARAR.'
+
+export const DEFAULT_CONSENT_YES_LABEL = 'Sim, pode enviar'
+export const DEFAULT_CONSENT_NO_LABEL = 'Não, obrigado'
+
+export function renderConsentPromptText(text: string, clinicName: string): string {
+  return text.replace(/\{\{\s*clinica\s*\}\}/gi, clinicName)
+}
 
 export const APPOINTMENT_STATUSES = [
   'scheduled',

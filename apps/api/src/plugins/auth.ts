@@ -49,6 +49,11 @@ export async function registerAuth(app: FastifyInstance): Promise<void> {
             businessHours: tenants.businessHours,
             maxTemplateMessagesPerLeadPerDay: tenants.maxTemplateMessagesPerLeadPerDay,
             minHoursBetweenAutomaticMessages: tenants.minHoursBetweenAutomaticMessages,
+            consentPromptText: tenants.consentPromptText,
+            consentYesLabel: tenants.consentYesLabel,
+            consentNoLabel: tenants.consentNoLabel,
+            consentTextVersion: tenants.consentTextVersion,
+            consentFlowEnabled: tenants.consentFlowEnabled,
             isActive: tenants.isActive,
           },
         })

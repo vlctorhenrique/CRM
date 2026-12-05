@@ -18,6 +18,7 @@ import { recordConsentEvent } from '../../lib/consent.js'
 import { AppError } from '../../lib/errors.js'
 import { handleInboundAi } from '../ai/ai.hooks.js'
 import { handleInboundCadenceEffects } from '../cadences/cadence.hooks.js'
+import { sendConsentPromptIfNeeded } from './consent-prompt.service.js'
 import {
   applyPermanentFailure,
   classifyWhatsAppError,
@@ -691,6 +692,17 @@ async function processInboundMessage(
       error: sendResult.errorMessage,
     },
   })
+
+  if (sendResult.status === 'sent') {
+    await sendConsentPromptIfNeeded(db, config, {
+      tenantId: account.tenantId,
+      leadId: lead.id,
+      conversationId: conversation.id,
+      account,
+      phone,
+      now,
+    })
+  }
 }
 
 function statusRank(status: MessageStatus): number {

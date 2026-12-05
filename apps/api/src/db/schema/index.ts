@@ -5,8 +5,13 @@ import {
   CADENCE_ENROLLMENT_STATUSES,
   CADENCE_STATUSES,
   CADENCE_TASK_STATUSES,
+  CONSENT_PROMPT_STATUSES,
   CONSENT_STATUSES,
   CONVERSATION_STATUSES,
+  DEFAULT_CONSENT_NO_LABEL,
+  DEFAULT_CONSENT_PROMPT_TEXT,
+  DEFAULT_CONSENT_TEXT_VERSION,
+  DEFAULT_CONSENT_YES_LABEL,
   LEAD_SOURCES,
   LEAD_STATUSES,
   MESSAGE_DIRECTIONS,
@@ -34,6 +39,7 @@ export const userStatusEnum = pgEnum('user_status', ['active', 'disabled'])
 export const leadStatusEnum = pgEnum('lead_status', LEAD_STATUSES)
 export const leadSourceEnum = pgEnum('lead_source', LEAD_SOURCES)
 export const consentStatusEnum = pgEnum('consent_status', CONSENT_STATUSES)
+export const consentPromptStatusEnum = pgEnum('consent_prompt_status', CONSENT_PROMPT_STATUSES)
 export const conversationStatusEnum = pgEnum('conversation_status', CONVERSATION_STATUSES)
 export const messageDirectionEnum = pgEnum('message_direction', MESSAGE_DIRECTIONS)
 export const messageStatusEnum = pgEnum('message_status', MESSAGE_STATUSES)
@@ -72,6 +78,13 @@ export const tenants = pgTable(
     minHoursBetweenAutomaticMessages: integer('min_hours_between_automatic_messages')
       .notNull()
       .default(24),
+    consentPromptText: text('consent_prompt_text').notNull().default(DEFAULT_CONSENT_PROMPT_TEXT),
+    consentYesLabel: text('consent_yes_label').notNull().default(DEFAULT_CONSENT_YES_LABEL),
+    consentNoLabel: text('consent_no_label').notNull().default(DEFAULT_CONSENT_NO_LABEL),
+    consentTextVersion: text('consent_text_version')
+      .notNull()
+      .default(DEFAULT_CONSENT_TEXT_VERSION),
+    consentFlowEnabled: boolean('consent_flow_enabled').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -282,6 +295,38 @@ export const messages = pgTable(
     index('messages_conversation_created_idx').on(table.conversationId, table.createdAt),
     index('messages_lead_idx').on(table.leadId),
     index('messages_tenant_idx').on(table.tenantId),
+  ],
+)
+
+export const consentPrompts = pgTable(
+  'consent_prompts',
+  {
+    id: uuid('id').primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    leadId: uuid('lead_id')
+      .notNull()
+      .references(() => leads.id, { onDelete: 'cascade' }),
+    conversationId: uuid('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    whatsappAccountId: uuid('whatsapp_account_id')
+      .notNull()
+      .references(() => whatsappAccounts.id, { onDelete: 'restrict' }),
+    providerMessageId: text('provider_message_id'),
+    textVersion: text('text_version').notNull(),
+    status: consentPromptStatusEnum('status').notNull().default('pending'),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    resolvedMessageId: text('resolved_message_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('consent_prompts_tenant_lead_unique').on(table.tenantId, table.leadId),
+    index('consent_prompts_tenant_status_sent_idx').on(table.tenantId, table.status, table.sentAt),
+    index('consent_prompts_provider_message_idx').on(table.providerMessageId),
   ],
 )
 
@@ -596,6 +641,7 @@ export const tenantsRelations = relations(tenants, ({ many }) => ({
   cadenceTasks: many(cadenceTasks),
   notifications: many(notifications),
   aiInsights: many(aiInsights),
+  consentPrompts: many(consentPrompts),
 }))
 
 export const usersRelations = relations(users, ({ one, many }) => ({
@@ -620,6 +666,7 @@ export const whatsappAccountsRelations = relations(whatsappAccounts, ({ one, man
   }),
   conversations: many(conversations),
   messages: many(messages),
+  consentPrompts: many(consentPrompts),
 }))
 
 export const leadsRelations = relations(leads, ({ one, many }) => ({
@@ -637,6 +684,7 @@ export const leadsRelations = relations(leads, ({ one, many }) => ({
   cadenceEnrollments: many(cadenceEnrollments),
   cadenceTasks: many(cadenceTasks),
   aiInsights: many(aiInsights),
+  consentPrompts: many(consentPrompts),
 }))
 
 export const conversationsRelations = relations(conversations, ({ one, many }) => ({
@@ -654,6 +702,7 @@ export const conversationsRelations = relations(conversations, ({ one, many }) =
   }),
   messages: many(messages),
   aiInsights: many(aiInsights),
+  consentPrompts: many(consentPrompts),
 }))
 
 export const messagesRelations = relations(messages, ({ one, many }) => ({
@@ -678,6 +727,25 @@ export const messagesRelations = relations(messages, ({ one, many }) => ({
     references: [users.id],
   }),
   aiInsights: many(aiInsights),
+}))
+
+export const consentPromptsRelations = relations(consentPrompts, ({ one }) => ({
+  tenant: one(tenants, {
+    fields: [consentPrompts.tenantId],
+    references: [tenants.id],
+  }),
+  lead: one(leads, {
+    fields: [consentPrompts.leadId],
+    references: [leads.id],
+  }),
+  conversation: one(conversations, {
+    fields: [consentPrompts.conversationId],
+    references: [conversations.id],
+  }),
+  whatsappAccount: one(whatsappAccounts, {
+    fields: [consentPrompts.whatsappAccountId],
+    references: [whatsappAccounts.id],
+  }),
 }))
 
 export const webhookEventsRelations = relations(webhookEvents, ({ one }) => ({
@@ -831,6 +899,7 @@ export type LeadRecord = typeof leads.$inferSelect
 export type ConversationRecord = typeof conversations.$inferSelect
 export type MessageRecord = typeof messages.$inferSelect
 export type WhatsAppAccountRecord = typeof whatsappAccounts.$inferSelect
+export type ConsentPromptRecord = typeof consentPrompts.$inferSelect
 export type ConsentEventRecord = typeof consentEvents.$inferSelect
 export type WebhookEventRecord = typeof webhookEvents.$inferSelect
 export type AppointmentRecord = typeof appointments.$inferSelect
