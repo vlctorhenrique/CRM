@@ -70,6 +70,11 @@ export async function login(
         businessHours: tenants.businessHours,
         maxTemplateMessagesPerLeadPerDay: tenants.maxTemplateMessagesPerLeadPerDay,
         minHoursBetweenAutomaticMessages: tenants.minHoursBetweenAutomaticMessages,
+        consentPromptText: tenants.consentPromptText,
+        consentYesLabel: tenants.consentYesLabel,
+        consentNoLabel: tenants.consentNoLabel,
+        consentTextVersion: tenants.consentTextVersion,
+        consentFlowEnabled: tenants.consentFlowEnabled,
         isActive: tenants.isActive,
       },
     })
@@ -171,6 +176,11 @@ export async function refreshSession(
         businessHours: tenants.businessHours,
         maxTemplateMessagesPerLeadPerDay: tenants.maxTemplateMessagesPerLeadPerDay,
         minHoursBetweenAutomaticMessages: tenants.minHoursBetweenAutomaticMessages,
+        consentPromptText: tenants.consentPromptText,
+        consentYesLabel: tenants.consentYesLabel,
+        consentNoLabel: tenants.consentNoLabel,
+        consentTextVersion: tenants.consentTextVersion,
+        consentFlowEnabled: tenants.consentFlowEnabled,
         isActive: tenants.isActive,
       },
       refresh: {

@@ -2,6 +2,7 @@ import { canClient, ROLE_LABELS, USER_STATUS_LABELS, WEEKDAY_LABELS } from '@crm
 import { Bot, CalendarClock, LockKeyhole, RefreshCw, ShieldCheck } from 'lucide-react'
 import { redirect } from 'next/navigation'
 import { ChangePasswordForm } from '@/components/auth/change-password-form'
+import { ConsentSettingsForm } from '@/components/settings/consent-settings-form'
 import { TeamManager } from '@/components/settings/team-manager'
 import { WhatsAppSettingsForm } from '@/components/settings/whatsapp-settings-form'
 import { PageHeader } from '@/components/shell/page-header'
@@ -23,6 +24,7 @@ export default async function SettingsPage() {
 
   const canSeeTeam = canClient(session.user, 'users:view')
   const canEditWhatsApp = canClient(session.user, 'whatsapp:manage')
+  const canEditTenant = canClient(session.user, 'tenant:edit')
   const [team, whatsappAccounts] = await Promise.all([
     canSeeTeam ? getTeamMembers() : Promise.resolve([]),
     getWhatsAppAccounts(),
@@ -172,6 +174,8 @@ export default async function SettingsPage() {
           </Card>
         </div>
       </div>
+
+      {canEditTenant ? <ConsentSettingsForm tenant={session.tenant} /> : null}
 
       <WhatsAppSettingsForm accounts={whatsappAccounts} canEdit={canEditWhatsApp} />
 

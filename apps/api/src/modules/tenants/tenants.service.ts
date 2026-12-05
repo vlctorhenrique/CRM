@@ -36,6 +36,47 @@ export async function updateCurrentTenant(
   input: UpdateTenantInput,
   metadata: AuditMetadata,
 ): Promise<TenantSummary> {
+  const [current] = await db
+    .select({
+      consentPromptText: tenants.consentPromptText,
+      consentYesLabel: tenants.consentYesLabel,
+      consentNoLabel: tenants.consentNoLabel,
+      consentTextVersion: tenants.consentTextVersion,
+    })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1)
+
+  if (!current) {
+    throw notFound('Clínica não encontrada.')
+  }
+
+  const nextYesLabel = input.consentYesLabel ?? current.consentYesLabel
+  const nextNoLabel = input.consentNoLabel ?? current.consentNoLabel
+
+  if (nextYesLabel === nextNoLabel) {
+    throw new AppError(
+      422,
+      'CONSENT_LABELS_MUST_DIFFER',
+      'Os rótulos dos botões de aceite e recusa devem ser diferentes.',
+    )
+  }
+
+  if (
+    input.consentPromptText !== undefined &&
+    input.consentPromptText !== current.consentPromptText
+  ) {
+    const nextVersion = input.consentTextVersion ?? current.consentTextVersion
+
+    if (nextVersion === current.consentTextVersion) {
+      throw new AppError(
+        422,
+        'CONSENT_TEXT_VERSION_REQUIRED',
+        'Informe uma nova versão ao alterar o texto de consentimento.',
+      )
+    }
+  }
+
   const changes: Partial<typeof tenants.$inferInsert> = {
     updatedAt: new Date(),
   }
@@ -59,6 +100,26 @@ export async function updateCurrentTenant(
 
   if (input.minHoursBetweenAutomaticMessages !== undefined) {
     changes.minHoursBetweenAutomaticMessages = input.minHoursBetweenAutomaticMessages
+  }
+
+  if (input.consentPromptText !== undefined) {
+    changes.consentPromptText = input.consentPromptText
+  }
+
+  if (input.consentYesLabel !== undefined) {
+    changes.consentYesLabel = input.consentYesLabel
+  }
+
+  if (input.consentNoLabel !== undefined) {
+    changes.consentNoLabel = input.consentNoLabel
+  }
+
+  if (input.consentTextVersion !== undefined) {
+    changes.consentTextVersion = input.consentTextVersion
+  }
+
+  if (input.consentFlowEnabled !== undefined) {
+    changes.consentFlowEnabled = input.consentFlowEnabled
   }
 
   const [updated] = await db

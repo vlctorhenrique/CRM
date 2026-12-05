@@ -156,6 +156,195 @@ export async function sendWhatsAppText(
   }
 }
 
+export interface WhatsAppInteractiveButton {
+  id: string
+  title: string
+}
+
+export interface WhatsAppInteractiveButtonsInput {
+  body: string
+  buttons: WhatsAppInteractiveButton[]
+}
+
+function validateInteractiveButtons(input: WhatsAppInteractiveButtonsInput): string | null {
+  const body = input.body.trim()
+
+  if (!body) {
+    return 'O texto do convite é obrigatório.'
+  }
+
+  if (body.length > 1024) {
+    return 'O texto do convite deve ter no máximo 1024 caracteres.'
+  }
+
+  if (input.buttons.length < 1 || input.buttons.length > 2) {
+    return 'O convite deve ter entre 1 e 2 botões.'
+  }
+
+  const ids = new Set<string>()
+  const titles = new Set<string>()
+
+  for (const button of input.buttons) {
+    const id = button.id.trim()
+    const title = button.title.trim()
+
+    if (!id || id.length > 256) {
+      return 'O identificador do botão deve ter entre 1 e 256 caracteres.'
+    }
+
+    if (id !== button.id) {
+      return 'O identificador do botão não pode ter espaços nas extremidades.'
+    }
+
+    if (!title || title.length > 20) {
+      return 'O rótulo do botão deve ter entre 1 e 20 caracteres.'
+    }
+
+    if (ids.has(id) || titles.has(title)) {
+      return 'Identificadores e rótulos dos botões devem ser únicos.'
+    }
+
+    ids.add(id)
+    titles.add(title)
+  }
+
+  return null
+}
+
+export async function sendWhatsAppInteractiveButtons(
+  config: AppConfig,
+  account: WhatsAppAccountRecord,
+  to: string,
+  input: WhatsAppInteractiveButtonsInput,
+): Promise<WhatsAppSendResult> {
+  const validation = validateInteractiveButtons(input)
+
+  if (validation) {
+    return {
+      providerMessageId: null,
+      status: 'failed',
+      errorCode: null,
+      errorMessage: validation,
+      dryRun: false,
+    }
+  }
+
+  if (config.whatsappMode === 'disabled') {
+    return {
+      providerMessageId: null,
+      status: 'failed',
+      errorCode: null,
+      errorMessage: 'Envio pelo WhatsApp está desabilitado neste ambiente.',
+      dryRun: false,
+    }
+  }
+
+  if (config.whatsappMode === 'dry-run') {
+    return {
+      providerMessageId: `dry-run-${randomUUID()}`,
+      status: 'sent',
+      errorCode: null,
+      errorMessage: null,
+      dryRun: true,
+    }
+  }
+
+  let accessToken: string
+
+  try {
+    accessToken = resolveAccessToken(config, account)
+  } catch (error) {
+    return {
+      providerMessageId: null,
+      status: 'failed',
+      errorCode: null,
+      errorMessage: truncateError(
+        error instanceof Error ? error.message : 'Token de acesso do WhatsApp não configurado.',
+      ),
+      dryRun: false,
+    }
+  }
+
+  const url = `https://graph.facebook.com/${config.whatsappApiVersion}/${account.phoneNumberId}/messages`
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: toGraphPhone(to),
+        type: 'interactive',
+        interactive: {
+          type: 'button',
+          body: {
+            text: input.body.trim(),
+          },
+          action: {
+            buttons: input.buttons.map((button) => ({
+              type: 'reply',
+              reply: {
+                id: button.id,
+                title: button.title.trim(),
+              },
+            })),
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(10_000),
+    })
+
+    if (!response.ok) {
+      let message = `A Cloud API respondeu com status ${response.status}.`
+      let errorCode: number | null = null
+
+      try {
+        const payload = (await response.json()) as GraphErrorBody
+        if (payload.error?.message) {
+          message = payload.error.message
+        }
+        errorCode = payload.error?.code ?? null
+      } catch {
+        message = `A Cloud API respondeu com status ${response.status}.`
+      }
+
+      return {
+        providerMessageId: null,
+        status: 'failed',
+        errorCode,
+        errorMessage: truncateError(message),
+        dryRun: false,
+      }
+    }
+
+    const payload = (await response.json()) as {
+      messages?: Array<{ id?: string }>
+    }
+
+    return {
+      providerMessageId: payload.messages?.[0]?.id ?? null,
+      status: 'sent',
+      errorCode: null,
+      errorMessage: null,
+      dryRun: false,
+    }
+  } catch (error) {
+    return {
+      providerMessageId: null,
+      status: 'failed',
+      errorCode: null,
+      errorMessage: truncateError(
+        error instanceof Error ? error.message : 'Falha ao contatar a Cloud API.',
+      ),
+      dryRun: false,
+    }
+  }
+}
+
 export interface WhatsAppTemplateSendInput {
   name: string
   language: string

@@ -25,6 +25,11 @@ export interface TenantShape {
   businessHours: BusinessHours
   maxTemplateMessagesPerLeadPerDay: number
   minHoursBetweenAutomaticMessages: number
+  consentPromptText: string
+  consentYesLabel: string
+  consentNoLabel: string
+  consentTextVersion: string
+  consentFlowEnabled: boolean
   isActive: boolean
 }
 
@@ -49,6 +54,11 @@ export function toTenantSummary(tenant: TenantShape): TenantSummary {
     businessHours: tenant.businessHours,
     maxTemplateMessagesPerLeadPerDay: tenant.maxTemplateMessagesPerLeadPerDay,
     minHoursBetweenAutomaticMessages: tenant.minHoursBetweenAutomaticMessages,
+    consentPromptText: tenant.consentPromptText,
+    consentYesLabel: tenant.consentYesLabel,
+    consentNoLabel: tenant.consentNoLabel,
+    consentTextVersion: tenant.consentTextVersion,
+    consentFlowEnabled: tenant.consentFlowEnabled,
     isActive: tenant.isActive,
   }
 }
