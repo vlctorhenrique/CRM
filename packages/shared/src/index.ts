@@ -231,6 +231,7 @@ export const updateTenantSchema = z
     consentNoLabel: z.string().trim().min(1).max(20).optional(),
     consentTextVersion: z.string().trim().min(1).max(80).optional(),
     consentFlowEnabled: z.boolean().optional(),
+    consentConfirmationEnabled: z.boolean().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Informe ao menos um campo para atualizar',
@@ -261,6 +262,7 @@ export interface TenantSummary {
   consentNoLabel: string
   consentTextVersion: string
   consentFlowEnabled: boolean
+  consentConfirmationEnabled: boolean
   isActive: boolean
 }
 

@@ -85,6 +85,7 @@ export const tenants = pgTable(
       .notNull()
       .default(DEFAULT_CONSENT_TEXT_VERSION),
     consentFlowEnabled: boolean('consent_flow_enabled').notNull().default(false),
+    consentConfirmationEnabled: boolean('consent_confirmation_enabled').notNull().default(true),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

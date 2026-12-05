@@ -122,6 +122,10 @@ export async function updateCurrentTenant(
     changes.consentFlowEnabled = input.consentFlowEnabled
   }
 
+  if (input.consentConfirmationEnabled !== undefined) {
+    changes.consentConfirmationEnabled = input.consentConfirmationEnabled
+  }
+
   const [updated] = await db
     .update(tenants)
     .set(changes)

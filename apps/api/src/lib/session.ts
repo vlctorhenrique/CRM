@@ -30,6 +30,7 @@ export interface TenantShape {
   consentNoLabel: string
   consentTextVersion: string
   consentFlowEnabled: boolean
+  consentConfirmationEnabled: boolean
   isActive: boolean
 }
 
@@ -59,6 +60,7 @@ export function toTenantSummary(tenant: TenantShape): TenantSummary {
     consentNoLabel: tenant.consentNoLabel,
     consentTextVersion: tenant.consentTextVersion,
     consentFlowEnabled: tenant.consentFlowEnabled,
+    consentConfirmationEnabled: tenant.consentConfirmationEnabled,
     isActive: tenant.isActive,
   }
 }

@@ -15,6 +15,7 @@ import {
   whatsappAccounts,
 } from '../../db/schema/index.js'
 import { describeEligibilityReason, getCadenceEligibility } from '../../lib/consent.js'
+import { expireStaleConsentPrompts } from '../whatsapp/consent-prompt.service.js'
 import {
   applyPermanentFailure,
   classifyWhatsAppError,
@@ -601,8 +602,12 @@ export function startCadenceWorker(options: {
     running = true
 
     try {
+      const expiredConsentPrompts = await expireStaleConsentPrompts(options.db)
       const result = await processCadenceDueTasks(options.db, options.config)
-      options.log.info(result, 'Worker de cadências concluiu execução')
+      options.log.info(
+        { ...result, expiredConsentPrompts },
+        'Worker de cadências concluiu execução',
+      )
     } catch (error) {
       options.log.error({ error: String(error) }, 'Falha no worker de cadências')
     } finally {

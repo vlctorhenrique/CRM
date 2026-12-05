@@ -16,6 +16,7 @@ interface ConsentFormState {
   noLabel: string
   textVersion: string
   enabled: boolean
+  confirmationEnabled: boolean
 }
 
 function formFromTenant(tenant: TenantSummary): ConsentFormState {
@@ -25,6 +26,7 @@ function formFromTenant(tenant: TenantSummary): ConsentFormState {
     noLabel: tenant.consentNoLabel,
     textVersion: tenant.consentTextVersion,
     enabled: tenant.consentFlowEnabled,
+    confirmationEnabled: tenant.consentConfirmationEnabled,
   }
 }
 
@@ -75,6 +77,7 @@ export function ConsentSettingsForm({ tenant }: { tenant: TenantSummary }) {
       consentNoLabel: form.noLabel,
       consentTextVersion: form.textVersion,
       consentFlowEnabled: form.enabled,
+      consentConfirmationEnabled: form.confirmationEnabled,
     })
 
     if (!parsed.success) {
@@ -139,6 +142,25 @@ export function ConsentSettingsForm({ tenant }: { tenant: TenantSummary }) {
               <span className="mt-0.5 block text-xs leading-relaxed text-muted">
                 Quando ativo, novos leads recebem a mensagem inicial e, em seguida, o convite com
                 dois botões.
+              </span>
+            </span>
+          </label>
+
+          <label className="flex items-start gap-3 rounded-xl border border-line bg-surface-muted px-4 py-3.5">
+            <input
+              type="checkbox"
+              checked={form.confirmationEnabled}
+              onChange={(event) => update('confirmationEnabled', event.target.checked)}
+              disabled={busy}
+              className="mt-0.5 size-4 rounded border-line-strong text-brand-600"
+            />
+            <span>
+              <span className="block text-sm font-semibold text-ink">
+                Enviar confirmação ao lead
+              </span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                Após aceitar ou recusar, o lead recebe uma mensagem curta de confirmação com texto
+                padrão.
               </span>
             </span>
           </label>

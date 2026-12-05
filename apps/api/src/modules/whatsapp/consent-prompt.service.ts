@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { renderConsentPromptText } from '@crm/shared'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, lt } from 'drizzle-orm'
 import type { AppConfig } from '../../config/env.js'
 import type { AppDatabase } from '../../db/client.js'
 import {
+  consentEvents,
   consentPrompts,
   conversations,
   leads,
@@ -19,6 +20,8 @@ import { sendWhatsAppInteractiveButtons } from './whatsapp.client.js'
 
 const CONSENT_YES_BUTTON_ID = 'consent_yes'
 const CONSENT_NO_BUTTON_ID = 'consent_no'
+
+export const CONSENT_PROMPT_TTL_MS = 72 * 60 * 60 * 1000
 
 export async function sendConsentPromptIfNeeded(
   db: AppDatabase,
@@ -196,4 +199,48 @@ async function notifyConsentPromptFailure(
       createdAt: input.now,
     })),
   )
+}
+
+export async function expireStaleConsentPrompts(
+  db: AppDatabase,
+  now = new Date(),
+): Promise<number> {
+  const cutoff = new Date(now.getTime() - CONSENT_PROMPT_TTL_MS)
+
+  return db.transaction(async (tx) => {
+    const expired = await tx
+      .update(consentPrompts)
+      .set({ status: 'expired', resolvedAt: now, updatedAt: now })
+      .where(and(eq(consentPrompts.status, 'pending'), lt(consentPrompts.sentAt, cutoff)))
+      .returning({
+        id: consentPrompts.id,
+        tenantId: consentPrompts.tenantId,
+        leadId: consentPrompts.leadId,
+        textVersion: consentPrompts.textVersion,
+        whatsappAccountId: consentPrompts.whatsappAccountId,
+      })
+
+    if (expired.length === 0) {
+      return 0
+    }
+
+    await tx.insert(consentEvents).values(
+      expired.map((prompt) => ({
+        id: randomUUID(),
+        tenantId: prompt.tenantId,
+        leadId: prompt.leadId,
+        event: 'expired',
+        source: 'system',
+        evidence: 'Convite de consentimento expirado após 72 horas.',
+        textVersion: prompt.textVersion,
+        promptId: prompt.id,
+        messageId: null,
+        whatsappAccountId: prompt.whatsappAccountId,
+        actorUserId: null,
+        createdAt: now,
+      })),
+    )
+
+    return expired.length
+  })
 }

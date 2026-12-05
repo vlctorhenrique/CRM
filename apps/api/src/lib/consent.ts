@@ -13,6 +13,7 @@ export const CONSENT_EVENTS = [
   'revoked_opt_out',
   'revoked_manual',
   'possible_accept_review',
+  'consent_reply_ignored_optout',
   'reset_manual',
 ] as const
 
